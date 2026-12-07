@@ -1,0 +1,69 @@
+# g1-imitation-starter
+
+Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で学習 → sim で動かして数値評価」までの最小パイプライン。MuJoCo の sim だけ、CPU で通る（約 15 分）。
+**模倣学習の道具と手順だけを教える入門**で、物をつかむ・運ぶ・組み立てる課題の解法は含まない（扱うのは「手を目標へ伸ばす」だけ）。
+強化学習版の姉妹リポジトリ: [g1-reach-rl-starter](https://github.com/masayuki-kobayashi-aicle/g1-reach-rl-starter)（同じ環境、SAC + HER）。
+
+## 持ち帰れるもの
+- LeRobot（`lerobot==0.7.0`）の `LeRobotDataset`（v3 形式）にデータを書く最小のコード（`g1_imitation/data.py`、約 40 行）
+- 自分のテレオペのデータを同じ形に入れる口（`scripts/import_teleop.py`、形式は `docs/data-format.md`）
+- LeRobot の `ACTPolicy` を使う最小の学習ループと推論（`scripts/train.py`、`g1_imitation/policy.py`）。自作したのはループだけで、ACT 本体は LeRobot のまま
+- 学習の良し悪しを、目視ではなく数値で判定するスクリプトと、結果を見る前に決めた基準（`scripts/evaluate.py`、`docs/criteria.md`）
+- 踏んだ落とし穴の一覧（`docs/pitfalls.md`）
+- 実機（G1 29DoF）へ出す制御ループ。**実機は未検証**（`docs/deploy.md`）
+
+## 動かす（bash で 1 コマンドずつ）
+```bash
+./run.sh setup   # venv と依存（Python 3.12 以上。torch を含むので数分）
+./run.sh fetch   # 公式の G1 モデルを取る（約 54 MB）
+./run.sh gen     # sim で IK のデモ 200 エピソードを作る（約 5 分）→ data/g1-reach-demos
+./run.sh train   # ACT を学習（CPU で約 3 分）→ runs/act
+./run.sh eval    # sim で数値評価。ランダムと並べる
+./run.sh sim     # 実機と同じ制御ループを sim で通す（TARGET="x y z" で目標を変える）
+./run.sh import <npz のフォルダ>   # 自分のテレオペのデータを取り込む（docs/data-format.md）
+./run.sh real <iface>              # 実機。画面に「未検証」を出し、人が yes と入力するまで何も送らない
+```
+
+## 結果（2026-12-07、評価の目標 30 個）
+基準は結果を見る前に決めた（`docs/criteria.md`。評価の目標の絞り方だけ、ACT を動かす前に修正した）。
+
+| 項目 | ACT | ランダム | 基準 |
+|---|---|---|---|
+| 成功（最後に手先が目標の 3 cm 以内） | 28/30 | 0/30 | 24 以上 → 達成 |
+| 最終位置誤差の中央値 | 1.5 cm | 33.2 cm | 4 cm 以下 → 達成 |
+| 接触したエピソード（2 mm 以上の食い込み） | 0 | 7 | 3 以下 → 達成 |
+| ランダムとの差（成功数） | 28 | — | 20 以上 → 達成 |
+
+学習: デモ 200 エピソード（1 万フレーム）、ACT 約 107 万パラメータ、3000 ステップ、バッチ 64、CPU で約 3 分。評価の目標はシード 5000 以降（学習は 0〜4999）。
+数値は環境（依存のバージョン、学習のシード）で揺れる。**学習と評価は、それぞれ 1 回ずつしか回していない。**
+
+## 限界（正直に）
+- **実機で動かしたことは無い。** デプロイのコードは、姉妹リポジトリの（実機で確認済みの作りに合わせた）ものをコピーして方策だけ替えたが、ACT で動かしたのは sim だけ。目標位置を得る知覚も無い。
+- **お手本は人のテレオペではなく、スクリプトの IK。** 動きが一通りしかなく、人のデータにある揺らぎ・ばらつきは入っていない。ACT の「お手本を真似る」力は見られるが、人のデータでの強さは確かめていない。
+- **評価の目標は、IK のお手本が届く目標だけ**（47 個中 30 個）。お手本が届かない目標（約 1/3）は評価していない。
+- 画像を使わない。目標位置を直接入力しているので、「見て動く」模倣学習ではない。
+- 脚と腰は、可動域で固定した理想化（G1 は直立で歩かない前提）。机の寸法、骨盤の高さ、PD ゲインは仮の値で、実機の測定値ではない。
+- ACT の設定（chunk 10、幅 128 など）は、探索せず 1 つだけ試した。他の設定との比較は無い。
+
+## 構成
+```
+run.sh                  入口（setup / fetch / gen / train / eval / sim / import / real）
+g1_imitation/env.py     環境（姉妹リポジトリのコピー + 絶対角度で動かす step_abs）
+g1_imitation/demo.py    IK のデモ（減衰最小二乗）
+g1_imitation/data.py    LeRobotDataset の作成
+g1_imitation/policy.py  ACT の組み立て・読み込み・推論
+g1_imitation/deploy.py  制御ループ（SimBackend / UnitreeBackend）と安全
+scripts/                fetch_model / gen_demos / import_teleop / train / evaluate / deploy
+docs/criteria.md        合格の基準（結果を見る前に決めた）
+docs/data-format.md     データの形式と、自分のデータの入れ方
+docs/pitfalls.md        つまずきやすい所
+docs/deploy.md          実機（未検証）
+```
+
+## 参考にしたもの
+- [LeRobot](https://github.com/huggingface/lerobot)（ACT、LeRobotDataset。Apache-2.0。依存として使い、コードは同梱していない）
+- [unitree_IL_lerobot](https://github.com/unitreerobotics/unitree_IL_lerobot)（Unitree のデータ変換。同梱していない）
+- [lerobot/unitree-g1-mujoco](https://huggingface.co/lerobot/unitree-g1-mujoco)（G1 の MuJoCo モデル）
+- ACT: Zhao et al., "Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware"（2023）
+
+ライセンス: MIT。
