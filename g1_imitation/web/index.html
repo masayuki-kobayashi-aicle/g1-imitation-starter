@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ja" id="html"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ロボットに「お手本」を見せて、真似させる</title>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--sub:#5b6676;--line:#dfe3ea;--ok:#1f8a4c;--ng:#c0392b;--acc:#2456d6;--warn:#b7791f}
@@ -41,6 +41,7 @@ input[type=text]{width:320px;max-width:100%}.pill{font-size:12.5px;padding:1px 9
 .tag{font-size:11.5px;color:var(--sub);display:block;margin-top:2px}.stage.here .tag{color:var(--acc)}
 table.fmt{border-collapse:collapse;font-size:13.5px;margin:8px 0;width:100%}table.fmt td,table.fmt th{border:1px solid var(--line);padding:4px 8px;text-align:left}table.fmt code{font-size:12.5px}
 </style></head><body><main>
+<div style="text-align:right"><button class="ghost" id="lang" aria-label="language">English</button></div>
 
 <h1>ロボットに「お手本」を見せて、真似させる</h1>
 <p class="lead">正解の動き（お手本）をたくさん見せると、AI がそれを真似して、<b>初めての目標</b>にも手を伸ばせるようになる。これが「模倣学習」。</p>
@@ -130,101 +131,112 @@ table.fmt{border-collapse:collapse;font-size:13.5px;margin:8px 0;width:100%}tabl
 </details>
 
 <script>
+const EN_STATIC={"ロボットに「お手本」を見せて、真似させる": "Show the robot demonstrations and let it imitate", "正解の動き（お手本）をたくさん見せると、AI がそれを真似して、": "Show an AI many correct motions (demonstrations) and it learns to copy them, so it can reach a ", "初めての目標": "target it has never seen", "にも手を伸ばせるようになる。これが「模倣学習」。": ". This is imitation learning.", "パソコンの中のロボット（Unitree G1 の右腕）で試せる。実機は使わない。赤い球が目標で、手の先をそこへ届けるのが課題。": "Try it on a simulated robot (the right arm of a Unitree G1) inside your computer. No real robot is used. The red ball is the target; the task is to bring the hand to it.", "模倣学習の流れ": "The imitation-learning flow", "1 お手本を取る": "1 Collect demonstrations", "人がロボットを動かす（テレオペなど）": "A human moves the robot (teleoperation, etc.)", "このツールの外。各チームで": "Outside this tool. Do it your own way", "2 保存する": "2 Save", "決まった形で記録する": "Record in a fixed format", "形式だけ用意（下に見本）": "Format only (sample below)", "3 中身を確かめる": "3 Check the data", "本数・単位・跳びを見る": "Count, units, jumps", "このツール": "This tool", "4 学習する": "4 Train", "ACT がお手本を真似る": "ACT learns to copy the demos", "5 sim で採点する": "5 Score in simulation", "数で判定する": "Judge with numbers", "6 実機で動かす": "6 Run on the real robot", "小さい動きから、人が見張る": "Start small, with a human watching", "未検証（docs/deploy.md）": "Unverified (docs/en/deploy.md)", "お手本を取る部分は含めていない。取ったデータを、下の形で保存して取り込めば、2〜5 が使える。外れたら、お手本を足して 4・5 を繰り返す。": "Collecting demonstrations is not included. Save your data in the format below and import it, and steps 2–5 work. If the score is low, add demonstrations and repeat 4 and 5.", "保存するデータの形（お手本 1 本 = NPZ 1 ファイル）": "Saved data format (one demonstration = one NPZ file)", "キー": "Key", "形": "Shape", "中身": "Contents", "(T, 7) または (T, 8)": "(T, 7) or (T, 8)", "右腕 7 関節の、いまの角度 [rad]。T = フレーム数（50 Hz）。グリッパーがあれば 8 列目にその現在値（": "Current angles of the 7 right-arm joints [rad]. T = number of frames (50 Hz). If there is a gripper, column 8 holds its current value (", "0 が閉": "0 = closed", "目標の位置 x, y, z [m]（このリポジトリでは、画像の代わり）": "Target position x, y, z [m] (used instead of images in this repo)", "次に出す指令＝関節の目標角度 [rad]。": "The next command = target joint angles [rad]. ", "絶対値": "Absolute values", "（増分ではない）。グリッパーがあれば 8 列目にその指令（": " (not increments). If there is a gripper, column 8 holds its command (", "。開く側の上限は機種の仕様で確かめる）。state と同じ列数": ". Check the open-side maximum in your device spec). Same number of columns as state", "データを作る（または取り込む）と、実際の先頭 3 行がここに出る。見本の NPZ は「サンプルの NPZ を作る」（下）。": "Create or import data and its first 3 real rows appear here. For a sample NPZ, use \"Make sample NPZ\" below.", "あなたの番: 流れの 2〜5 を動かす": "Your turn: run steps 2–5", "上の流れの 2〜5 を順に。自分のテレオペのデータ（NPZ）を使うこともできる。形式は docs/data-format.md。": "Go through steps 2–5 above in order. You can also use your own teleop data (NPZ); the format is in docs/en/data-format.md.", "データを用意して、中身を確かめる": "Prepare the data and check it", "G1 のモデル（sim に必要）:": "G1 model (needed for the sim):", "未取得": "Not fetched", "取得する": "Fetch", "計算で自動生成": "Auto-generate by computation", "自分のテレオペを取り込む": "Import my teleop data", "本数": "Episodes", "自動生成する": "Generate", "人は操作しない。プログラムが「手先を目標へ届ける動き」を計算（IK）して、お手本の代わりに記録する。本物のテレオペのデータが無いときの代用。約 2 分": "No human operates anything. A program computes (IK) a motion that brings the hand to the target and records it in place of a demonstration. A stand-in for when you have no real teleop data. About 2 min", "NPZ のフォルダ": "NPZ folder", "取り込む": "Import", "NPZ が手元になければ、見本を作れる:": "No NPZ at hand? Make a sample:", "グリッパー列も付ける（ダミー値）": "Add a gripper column (dummy values)", "サンプルの NPZ を作る": "Make sample NPZ", "学習に使うデータ:": "Data to train on:", "自動生成": "Auto-generated", "自分のテレオペ（NPZ）": "My teleop (NPZ)", "データを作る（または取り込む）と、ここに中身が出る。": "Create or import data and its contents appear here.", "学習する": "Train", "ステップ数": "Steps", "このデータで学習する": "Train on this data", "CPU で約 3 分。下の「学習のようす」に曲線が出る。": "About 3 min on CPU. The curve appears under \"Training progress\" below.", "採点する": "Score", "学習に使っていない 30 個の目標で動かし、届いたか数える（G1 の到達課題。自分の課題に変えるには docs/fork-guide.md）。": "Run on 30 targets not used in training and count how many were reached (the G1 reaching task; to change the task see docs/en/fork-guide.md).", "実行ログ": "Run log", "止める": "Stop", "（まだ何も実行していない）": "(nothing has been run yet)", "結果 1. お手本と、真似した結果を見比べる": "Result 1. Compare the demo with the imitation", "同じ目標で、3 つの動きを並べて再生する。下の丸で目標を選べる。": "Three motions are played side by side on the same target. Pick a target with the dots below.", "お手本": "Demonstration", "計算で作った、正解の動き。AI はこれだけを見て学ぶ。": "The correct motion made by computation. The AI learns from this alone.", "学習した AI（ACT）": "Trained AI (ACT)", "お手本を真似て学んだ AI。この目標は、学習では見ていない。": "The AI that learned by copying the demos. It never saw this target in training.", "何も学んでいない": "Untrained", "でたらめに動かした場合。比べるための基準。": "Random motion. A baseline for comparison.", "もう一度再生": "Replay", "縦: 手先と目標の距離（小さいほど近い）。横: 時間（1 秒）。点線（3 cm）より下に入れば「届いた」。": "Vertical: distance from hand to target (smaller is closer). Horizontal: time (1 s). Below the dotted line (3 cm) counts as reached.", "結果 2. 学習のようす（AI が上手くなっていく）": "Result 2. Training progress (the AI gets better)", "学習は、お手本との違い（損失）を小さくしていく作業。曲線が下がるほど、お手本に近い動きをする。": "Training shrinks the difference from the demos (the loss). The lower the curve, the closer the motion to the demos.", "学習すると、ここに曲線が出る。": "Train and the curve appears here.", "学習前。初期化しただけで、何も知らない。": "Before training. Just initialized; it knows nothing.", "学習の途中。": "Partway through training.", "学習が終わった状態。": "After training.", "結果 3. 数で採点する": "Result 3. Score with numbers", "学習に使っていない 30 個の目標で、最後に手先が目標の 3 cm 以内に入ったかを数える。基準は、結果を見る前に決めた。": "On 30 targets not used in training, count how many ended with the hand within 3 cm of the target. The criteria were fixed before seeing results.", "準備が終わると、ここに結果が出る。": "Results appear here once setup finishes.", "用語・そのほか": "Glossary and more", "お手本（デモ）": "Demonstration (demo)", "「この目標なら、各瞬間に関節をこう動かす」という正解の記録。本物は人がロボットを操作して取る（テレオペ）。ここでは、本物が無くても試せるよう、計算（IK）で自動生成している（人は操作しない）。": "A record of the correct answer: \"for this target, move the joints like this at each moment.\" Real ones are collected by a human operating the robot (teleoperation). Here they are generated by computation (IK) so you can try without real data; no human operates anything.", "お手本を真似るニューラルネット。次の 1 手ではなく、先の 10 手（0.2 秒分）をまとめて出す。": "A neural network that copies demonstrations. It outputs the next 10 steps (0.2 s) at once, not just the next one.", "手先をこの位置に置くには、各関節を何度にすればよいか、を計算する方法。": "A way to compute the joint angles that put the hand at a given position.", "損失": "Loss", "AI の出した動きと、お手本の差。小さいほど似ている。": "The difference between the AI's motion and the demo. Smaller means more similar.", "自分のデータで試す": "Try your own data", "の形（NPZ）にして": " format (NPZ), then run", "別窓の MuJoCo の画面で見る:": "View in a separate MuJoCo window:", "MuJoCo の画面を開く": "Open the MuJoCo window", "実機は、この画面からは動かさない（": "The real robot is never moved from this page (", "、未検証）。": ", unverified)."};
+const EN_RULES=[["^(.+) を実行中$", "$1 is running"], ["^数は (\\d+)〜(\\d+) の整数$", "The number must be an integer from $1 to $2"], ["^知らない手順$", "Unknown step"], ["^そのデータはまだ無い$", "That data does not exist yet"], ["^知らないデータ$", "Unknown dataset"], ["^実行中の手順は無い$", "Nothing is running"], ["^MuJoCo の画面は開いている$", "The MuJoCo window is already open"], ["^先に学習（train）をする$", "Train first"], ["^先にモデル取得（fetch）をする$", "Fetch the model first"], ["^フォルダの場所が不正$", "Invalid folder path"], ["^(.+) というフォルダが無いか、\\*\\.npz が入っていない$", "Folder $1 does not exist or has no *.npz files"], ["^知らない途中の重み$", "Unknown checkpoint"], ["^JSON が読めない$", "Could not read JSON"], ["^seed が不正$", "Invalid seed"], ["^kind が不正$", "Invalid kind"], ["^kinds / ckpts が不正$", "Invalid kinds / ckpts"], ["^失敗した: (\\w+)。端末のログを見る$", "Failed: $1. See the terminal log"], ["^データを読めなかった: (\\w+)。端末のログを見る$", "Could not read the data: $1. See the terminal log"], ["^--- 終了（コード (-?\\d+)）---$", "--- finished (exit code $1) ---"], ["^エピソードが (\\d+) 本と少ない。20 本以上ないと、学習が不安定になりやすい$", "Only $1 episodes. Fewer than 20 tends to make training unstable"], ["^(\\d+) フレーム以下のエピソードがある。先読み（\\d+ 手）が作れない$", "Some episodes have $1 frames or fewer; the look-ahead chunk cannot be built"], ["^関節角が ±2π \\[rad\\] を超えている。度（°）で入っていないか確かめる$", "Joint angles exceed ±2π [rad]. Check they are not in degrees"], ["^action が 1 フレームで ([\\d.]+) rad 以上跳ぶ所がある。ノイズか、単位の取り違えかもしれない$", "action jumps by $1 rad or more in one frame somewhere. Could be noise or a unit mix-up"], ["^action がほぼ 0。絶対角度ではなく増分になっていないか確かめる（docs/data-format.md）$", "action is nearly 0. Check it is absolute angles, not increments (docs/en/data-format.md)"], ["^成功 (\\d+)/(\\d+)（基準 (\\d+) 以上）$", "Success $1/$2 (criterion: $3 or more)"], ["^最終位置誤差の中央値 ([\\d.]+) cm（基準 (\\d+) cm 以下）$", "Median final position error $1 cm (criterion: $2 cm or less)"], ["^接触したエピソード (\\d+)（基準 (\\d+) 以下）$", "Episodes with contact $1 (criterion: $2 or less)"], ["^ランダムとの差 (-?\\d+)（基準 (\\d+) 以上）$", "Gap to random $1 (criterion: $2 or more)"]].map(([a,b])=>[new RegExp(a),b]);
+let LANG=(new URLSearchParams(location.search).get("lang")||localStorage.getItem("lang")||(navigator.language||"ja").slice(0,2))==="en"?"en":"ja";
+const tt=(ja,en)=>LANG==="en"?en:ja;
+const tr=s=>{if(LANG!=="en"||typeof s!=="string")return s;for(const[r,b]of EN_RULES)if(r.test(s))return s.replace(r,b);return s};
+function applyStatic(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+ while(n=w.nextNode()){if(n.parentNode.closest&&n.parentNode.closest("script"))continue;if(n._ja===undefined)n._ja=n.nodeValue;const k=n._ja.trim();
+  if(!/[ぁ-んァ-ヶ一-龥]/.test(k))continue;n.nodeValue=LANG==="en"&&EN_STATIC[k]?n._ja.replace(k,EN_STATIC[k]):n._ja}
+ document.querySelectorAll("[data-ja-title]").forEach(e=>e.title=LANG==="en"?e.dataset.enTitle:e.dataset.jaTitle);
+ document.title=tt("ロボットに「お手本」を見せて、真似させる","Show the robot demonstrations and let it imitate");$("html").lang=LANG;$("lang").textContent=LANG==="en"?"日本語":"English"}
 const $=id=>document.getElementById(id),KINDS=["demo","ACT","random"],EPS=0.03,FRAME_MS=50;
-const NAME={fetch:"モデル取得",gen:"お手本の自動生成",sample:"サンプル NPZ づくり",import:"取り込み",train:"学習",eval:"採点",all:"準備"};
+const NAME={fetch:"モデル取得",gen:"お手本の自動生成",sample:"サンプル NPZ づくり",import:"取り込み",train:"学習",eval:"採点",all:"準備"},NAME_EN={fetch:"Fetch model",gen:"Generate demos",sample:"Make sample NPZ",import:"Import",train:"Train",eval:"Score",all:"Setup"};
+const nm=k=>tt(NAME[k],NAME_EN[k])||k;
 let S=null,seed=null,timer=null,busy=false,lastGen="",dsel="practice",sumKey="",wasRunning=null,DS=null,epSel=0;
 async function post(path,body){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 const msg=(t,bad)=>{$("msg").textContent=t;$("msg").className="msg "+(bad?"ng":"")};
 const num=id=>parseInt($(id).value,10);
-async function run(body){const{ok,j}=await post("/api/run",body);msg(ok?"":j.message||j.error,!ok);poll()}
+async function run(body){const{ok,j}=await post("/api/run",body);msg(ok?"":tr(j.message||j.error),!ok);poll()}
 $("r-fetch").onclick=()=>run({step:"fetch"});
-$("r-gen").onclick=()=>{if(S.datasets.practice&&!confirm("自動生成したお手本を作り直す。いまのものは消える（学習済みの重みは残る）。続けるか"))return;run({step:"gen",n:num("n-gen")})};
+$("r-gen").onclick=()=>{if(S.datasets.practice&&!confirm(tt("自動生成したお手本を作り直す。いまのものは消える（学習済みの重みは残る）。続けるか","Regenerate the demos? The current ones will be deleted (trained weights are kept). Continue?")))return;run({step:"gen",n:num("n-gen")})};
 $("r-sample").onclick=()=>run({step:"sample",n:num("n-sample"),gripper:$("g-sample").checked});
-$("r-import").onclick=()=>{if(S.datasets.teleop&&!confirm("取り込み済みのデータを、このフォルダの内容で置き換える。続けるか"))return;run({step:"import",src:$("src").value,replace:!!S.datasets.teleop})};
+$("r-import").onclick=()=>{if(S.datasets.teleop&&!confirm(tt("取り込み済みのデータを、このフォルダの内容で置き換える。続けるか","Replace the imported data with this folder's contents. Continue?")))return;run({step:"import",src:$("src").value,replace:!!S.datasets.teleop})};
 $("r-train").onclick=()=>run({step:"train",n:num("n-train"),data:dsel});
 $("r-eval").onclick=()=>run({step:"eval"});
 document.querySelectorAll('input[name=dsel]').forEach(r=>r.onchange=()=>{dsel=r.value;sumKey="";render()});
 ["practice","teleop"].forEach(k=>$("t-"+k).onclick=()=>{["practice","teleop"].forEach(o=>{$("t-"+o).classList.toggle("on",o===k);$("pane-"+o).hidden=o!==k})});
 $("stop").onclick=async()=>{await post("/api/stop");poll()};
-$("viewer").onclick=async()=>{const{ok,j}=await post("/api/view");msg(ok?"MuJoCo の画面を開いた（別窓。閉じると止まる）":j.message||j.error,!ok)};
+$("viewer").onclick=async()=>{const{ok,j}=await post("/api/view");msg(ok?tt("MuJoCo の画面を開いた（別窓。閉じると止まる）","Opened the MuJoCo window (separate window; closing it stops it)"):tr(j.message||j.error),!ok)};
 
 function renderSetup(){const el=$("setup"),d=S.done,all=d.fetch&&d.gen&&d.train&&d.eval;
  if(all&&!S.running){el.hidden=true;return}el.hidden=false;
  if(S.running){const L=S.loss;const pct=S.running==="train"&&L&&L.total?Math.min(100,(L.steps.at(-1)||0)/L.total*100):null;
-  el.innerHTML=`<div><b>準備中: ${NAME[S.running]||S.running}</b><div class="note">全部で 7 分ほど。終わるまでこのページを開いたままにする。</div></div>${pct!==null?`<div class="bar"><i style="width:${pct}%"></i></div><span class="note">学習 ${pct.toFixed(0)}%</span>`:""}`}
- else el.innerHTML=`<div><b>まず準備をする（約 7 分・1 回だけ）</b><div class="note">G1 のモデルを取り、お手本を作り、AI を学習させて、採点する。終わると下の画面が動く。</div></div><button id="go">準備を始める</button>`,
-  $("go").onclick=async()=>{const{ok,j}=await post("/api/run",{step:"all"});msg(ok?"":j.message||j.error,!ok);poll()}}
+  el.innerHTML=`<div><b>${tt("準備中: ","Setting up: ")}${nm(S.running)}</b><div class="note">${tt("全部で 7 分ほど。終わるまでこのページを開いたままにする。","About 7 minutes in total. Keep this page open until it finishes.")}</div></div>${pct!==null?`<div class="bar"><i style="width:${pct}%"></i></div><span class="note">${tt("学習","Training")} ${pct.toFixed(0)}%</span>`:""}`}
+ else el.innerHTML=`<div><b>${tt("まず準備をする（約 7 分・1 回だけ）","Set up first (about 7 minutes, once)")}</b><div class="note">${tt("G1 のモデルを取り、お手本を作り、AI を学習させて、採点する。終わると下の画面が動く。","Fetch the G1 model, make demos, train the AI and score it. The page below comes alive when it is done.")}</div></div><button id="go">${tt("準備を始める","Start setup")}</button>`,
+  $("go").onclick=async()=>{const{ok,j}=await post("/api/run",{step:"all"});msg(ok?"":tr(j.message||j.error),!ok);poll()}}
 function img(id,r,t){const el=$(id);if(!r){return}if(el.tagName!=="IMG"||!el.dataset.im){el.innerHTML='<img alt="">';el.dataset.im=1}el.firstChild.src="data:image/jpeg;base64,"+r.frames[t]}
 function ph(id,txt){const el=$(id);el.innerHTML=`<div class="ph">${txt}</div>`;el.dataset.im=""}
-const verdict=r=>(r.success?`<b class="ok">届いた</b>`:`<b class="ng">届かなかった</b>`)+`（最終 ${(r.final*100).toFixed(1)} cm${r.collided?"、体・机にぶつかった":""}）`;
+const verdict=r=>(r.success?`<b class="ok">${tt("届いた","Reached")}</b>`:`<b class="ng">${tt("届かなかった","Missed")}</b>`)+tt(`（最終 ${(r.final*100).toFixed(1)} cm${r.collided?"、体・机にぶつかった":""}）`,` (final ${(r.final*100).toFixed(1)} cm${r.collided?", hit the body or table":""})`);
 function animate(map,ids,caps,after){clearInterval(timer);const names=Object.keys(map);let t=0;const n=Math.max(...names.map(k=>map[k].frames.length));
- timer=setInterval(()=>{names.forEach(k=>{const i=Math.min(t,map[k].frames.length-1);img(ids[k],map[k],i);$(caps[k]).textContent=`いま ${(map[k].dists[i]*100).toFixed(1)} cm`});
+ timer=setInterval(()=>{names.forEach(k=>{const i=Math.min(t,map[k].frames.length-1);img(ids[k],map[k],i);$(caps[k]).textContent=`${tt("いま","now")} ${(map[k].dists[i]*100).toFixed(1)} cm`});
   if(after)after(t);t++;if(t>=n){clearInterval(timer);names.forEach(k=>$(caps[k]).innerHTML=verdict(map[k]));$("replay").disabled=false}},FRAME_MS)}
-const COL={demo:"--ok",ACT:"--acc",random:"--ng"},LBL={demo:"お手本",ACT:"学習した AI",random:"何も学んでいない"};
+const COL={demo:"--ok",ACT:"--acc",random:"--ng"},LBL_JA={demo:"お手本",ACT:"学習した AI",random:"何も学んでいない"},LBL_EN={demo:"Demo",ACT:"Trained AI",random:"Untrained"};const lbl=k=>tt(LBL_JA[k],LBL_EN[k]);
 function chart(map,upto){const c=$("chart"),g=c.getContext("2d"),W=c.width,H=c.height,m=40,css=getComputedStyle(document.body),ink=css.getPropertyValue("--ink");
  const all=Object.values(map).flatMap(r=>r.dists),mx=Math.max(...all,EPS*2),N=50;g.clearRect(0,0,W,H);g.font="17px sans-serif";g.fillStyle=ink;g.strokeStyle=ink;
  g.globalAlpha=.4;g.beginPath();g.moveTo(m,8);g.lineTo(m,H-m+4);g.lineTo(W-8,H-m+4);g.stroke();g.globalAlpha=1;
  const X=i=>m+(W-m-14)*i/(N-1),Y=v=>H-m-(H-m-18)*v/mx;g.fillText((mx*100).toFixed(0)+" cm",2,20);g.fillText("0",22,H-m+4);
  g.setLineDash([8,6]);g.strokeStyle=css.getPropertyValue("--sub");g.beginPath();g.moveTo(m,Y(EPS));g.lineTo(W-8,Y(EPS));g.stroke();g.setLineDash([]);
  let lx=m+10;Object.keys(map).forEach(k=>{const col=css.getPropertyValue(COL[k]),d=map[k].dists;g.strokeStyle=col;g.lineWidth=3;g.beginPath();
-  for(let i=0;i<=Math.min(upto,d.length-1);i++)i?g.lineTo(X(i),Y(d[i])):g.moveTo(X(i),Y(d[i]));g.stroke();g.lineWidth=1;g.fillStyle=col;g.fillRect(lx,H-22,16,6);g.fillStyle=ink;g.fillText(LBL[k],lx+22,H-14);lx+=g.measureText(LBL[k]).width+60})}
+  for(let i=0;i<=Math.min(upto,d.length-1);i++)i?g.lineTo(X(i),Y(d[i])):g.moveTo(X(i),Y(d[i]));g.stroke();g.lineWidth=1;g.fillStyle=col;g.fillRect(lx,H-22,16,6);g.fillStyle=ink;g.fillText(lbl(k),lx+22,H-14);lx+=g.measureText(lbl(k)).width+60})}
 async function playMain(){if(seed===null||busy)return;busy=true;$("replay").disabled=true;
- const hasAI=S.done.train,kinds=hasAI?KINDS:["demo"];$("playmsg").textContent="ロボットを動かして描画中…（初回は数十秒かかる）";
- if(!hasAI){ph("v-ACT","学習が終わると、ここで AI が動く");ph("v-random","学習が終わると、ここに表示");["c-ACT","c-random"].forEach(i=>$(i).textContent="")}
- const{ok,j}=await post("/api/play",{seed,kinds});busy=false;if(!ok){$("playmsg").textContent=j.message||j.error;return}
- $("playmsg").textContent=`目標 ${seed}`;const ids={demo:"v-demo",ACT:"v-ACT",random:"v-random"},caps={demo:"c-demo",ACT:"c-ACT",random:"c-random"};
+ const hasAI=S.done.train,kinds=hasAI?KINDS:["demo"];$("playmsg").textContent=tt("ロボットを動かして描画中…（初回は数十秒かかる）","Running and rendering the robot… (the first time takes tens of seconds)");
+ if(!hasAI){ph("v-ACT",tt("学習が終わると、ここで AI が動く","The AI moves here once training finishes"));ph("v-random",tt("学習が終わると、ここに表示","Shown here once training finishes"));["c-ACT","c-random"].forEach(i=>$(i).textContent="")}
+ const{ok,j}=await post("/api/play",{seed,kinds});busy=false;if(!ok){$("playmsg").textContent=tr(j.message||j.error);return}
+ $("playmsg").textContent=`${tt("目標","Target")} ${seed}`;const ids={demo:"v-demo",ACT:"v-ACT",random:"v-random"},caps={demo:"c-demo",ACT:"c-ACT",random:"c-random"};
  animate(j,ids,caps,t=>chart(j,t))}
 async function playCk(){if(!S.loss||!S.loss.done||seed===null)return;const cks=S.loss.ckpts.map(s=>"step_"+String(s).padStart(4,"0"));
  if(cks.length<3||cks.some(c=>!S.ckpts.includes(c)))return;const{ok,j}=await post("/api/play",{seed,kinds:[],ckpts:cks});if(!ok)return;
  const ids={},caps={},map={};cks.forEach((c,i)=>{ids[c]="v-k"+i;caps[c]="c-k"+i;map[c]=j[c]});
  const lossAt=s=>{const L=S.loss,i=L.steps.filter(x=>x<=s).length-1;return i>=0?L.loss[i].toFixed(3):null};
- S.loss.ckpts.forEach((s,i)=>$("k-t"+i).textContent=(i===0?"学習前":i===1?"途中":"完了")+`（${s} ステップ${lossAt(s)?"、損失 "+lossAt(s):""}）`);
- clearInterval(window._ck);let t=0;window._ck=setInterval(()=>{cks.forEach(c=>{const i=Math.min(t,map[c].frames.length-1);img(ids[c],map[c],i);$(caps[c]).textContent=`いま ${(map[c].dists[i]*100).toFixed(1)} cm`});t++;
+ S.loss.ckpts.forEach((s,i)=>$("k-t"+i).textContent=(i===0?tt("学習前","Before training"):i===1?tt("途中","Midway"):tt("完了","Done"))+tt(`（${s} ステップ${lossAt(s)?"、損失 "+lossAt(s):""}）`,` (${s} steps${lossAt(s)?", loss "+lossAt(s):""})`));
+ clearInterval(window._ck);let t=0;window._ck=setInterval(()=>{cks.forEach(c=>{const i=Math.min(t,map[c].frames.length-1);img(ids[c],map[c],i);$(caps[c]).textContent=`${tt("いま","now")} ${(map[c].dists[i]*100).toFixed(1)} cm`});t++;
   if(t>=50){clearInterval(window._ck);cks.forEach(c=>$(caps[c]).innerHTML=verdict(map[c]))}},FRAME_MS)}
 function lossChart(){const L=S.loss,c=$("loss"),g=c.getContext("2d"),W=c.width,H=c.height,m=46,css=getComputedStyle(document.body),ink=css.getPropertyValue("--ink");g.clearRect(0,0,W,H);
- if(!L||!L.steps.length){$("lossnote").textContent=S.running==="train"?"学習を始めた。曲線が出るまで少し待つ…":"学習すると、ここに曲線が出る。";return}
+ if(!L||!L.steps.length){$("lossnote").textContent=S.running==="train"?tt("学習を始めた。曲線が出るまで少し待つ…","Training started. Wait a moment for the curve…"):tt("学習すると、ここに曲線が出る。","Train and the curve appears here.");return}
  const lg=v=>Math.log10(Math.max(v,1e-3)),lo=lg(Math.min(...L.loss)),hi=lg(Math.max(...L.loss)),X=s=>m+(W-m-12)*s/L.total,Y=v=>H-30-(H-46)*(lg(v)-lo)/Math.max(hi-lo,.1);
  g.font="16px sans-serif";g.fillStyle=ink;g.strokeStyle=ink;g.globalAlpha=.4;g.beginPath();g.moveTo(m,8);g.lineTo(m,H-26);g.lineTo(W-8,H-26);g.stroke();g.globalAlpha=1;
- g.fillText("損失（大）",2,20);g.fillText("（小）",8,H-34);g.fillText("0",m,H-8);g.fillText(L.total+" ステップ",W-110,H-8);
+ g.fillText(LANG==="en"?"loss (high)":"損失（大）",2,20);g.fillText(LANG==="en"?"(low)":"（小）",8,H-34);g.fillText("0",m,H-8);g.fillText(L.total+(LANG==="en"?" steps":" ステップ"),W-110,H-8);
  g.strokeStyle=css.getPropertyValue("--acc");g.lineWidth=3;g.beginPath();L.steps.forEach((s,i)=>i?g.lineTo(X(s),Y(L.loss[i])):g.moveTo(X(s),Y(L.loss[i])));g.stroke();g.lineWidth=1;
  L.ckpts.forEach(s=>{if(s>0){g.setLineDash([4,5]);g.strokeStyle=ink;g.globalAlpha=.35;g.beginPath();g.moveTo(X(s),8);g.lineTo(X(s),H-26);g.stroke();g.setLineDash([]);g.globalAlpha=1}});
- const last=L.loss.at(-1);$("lossnote").textContent=L.done?`学習が終わった（損失 ${last.toFixed(3)}）。縦軸は対数。`:`学習中: ${L.steps.at(-1)} / ${L.total} ステップ（損失 ${last.toFixed(3)}）。縦軸は対数。`}
+ const last=L.loss.at(-1);$("lossnote").textContent=L.done?tt(`学習が終わった（損失 ${last.toFixed(3)}）。縦軸は対数。`,`Training finished (loss ${last.toFixed(3)}). Vertical axis is logarithmic.`):tt(`学習中: ${L.steps.at(-1)} / ${L.total} ステップ（損失 ${last.toFixed(3)}）。縦軸は対数。`,`Training: ${L.steps.at(-1)} / ${L.total} steps (loss ${last.toFixed(3)}). Vertical axis is logarithmic.`)}
 function renderResult(){const e=S.eval;if(!e)return;const a=e.rows[0],r=e.rows[1],chk=Object.entries(e.checks);
- $("result").innerHTML=`<div class="score"><div><div class="note">学習した AI</div><div class="big ok">${a.success}/${a.episodes}</div><div class="note">届いた。誤差の中央値 ${(a.median_err_m*100).toFixed(1)} cm</div></div>
- <div><div class="note">何も学んでいない</div><div class="big ng">${r.success}/${r.episodes}</div><div class="note">誤差の中央値 ${(r.median_err_m*100).toFixed(1)} cm</div></div></div>
- <p>${chk.map(([k,v])=>`<span class="${v?"ok":"ng"}">${v?"達成":"未達"}</span> ${k}`).join("<br>")}</p>
- <p class="note">お手本が届いたのは ${e.ik_scanned} 個中 ${e.seeds.length} 個。届かない目標は、この採点に入っていない（README の「限界」）。基準: docs/criteria.md</p>`}
-function renderPicker(){const e=S.eval;if(!e){if(seed===null)seed=5001;$("picker").innerHTML='<span class="note">準備が終わると、30 個の目標から選べる。</span>';return}
+ $("result").innerHTML=`<div class="score"><div><div class="note">${tt("学習した AI","Trained AI")}</div><div class="big ok">${a.success}/${a.episodes}</div><div class="note">${tt("届いた。誤差の中央値 ","Reached. Median error ")}${(a.median_err_m*100).toFixed(1)} cm</div></div>
+ <div><div class="note">${tt("何も学んでいない","Untrained")}</div><div class="big ng">${r.success}/${r.episodes}</div><div class="note">${tt("誤差の中央値 ","Median error ")}${(r.median_err_m*100).toFixed(1)} cm</div></div></div>
+ <p>${chk.map(([k,v])=>`<span class="${v?"ok":"ng"}">${v?tt("達成","Met"):tt("未達","Missed")}</span> ${tr(k)}`).join("<br>")}</p>
+ <p class="note">${tt(`お手本が届いたのは ${e.ik_scanned} 個中 ${e.seeds.length} 個。届かない目標は、この採点に入っていない（README の「限界」）。基準: docs/criteria.md`,`The demo reached ${e.seeds.length} of ${e.ik_scanned} targets. Targets it cannot reach are not scored (see "Limitations" in the README). Criteria: docs/en/criteria.md`)}</p>`}
+function renderPicker(){const e=S.eval;if(!e){if(seed===null)seed=5001;$("picker").innerHTML=`<span class="note">${tt("準備が終わると、30 個の目標から選べる。","Once setup finishes you can pick from 30 targets.")}</span>`;return}
  const res=Object.fromEntries(e.per_seed.ACT.map(x=>[x.seed,x]));if(seed===null)seed=e.seeds[0];
- $("picker").innerHTML=e.seeds.map(s=>{const x=res[s];return`<button class="dot ${x.final_m<=EPS?"":"bad"} ${s===seed?"sel":""}" data-s="${s}" title="目標 ${s}: 学習した AI は ${(x.final_m*100).toFixed(1)} cm"></button>`}).join("")+
-  '<span class="legend"><i style="background:var(--ok)"></i>AI が届いた<i style="background:var(--ng)"></i>届かなかった（押すと再生）</span>';
+ $("picker").innerHTML=e.seeds.map(s=>{const x=res[s];return`<button class="dot ${x.final_m<=EPS?"":"bad"} ${s===seed?"sel":""}" data-s="${s}" title="${tt(`目標 ${s}: 学習した AI は ${(x.final_m*100).toFixed(1)} cm`,`Target ${s}: trained AI ended ${(x.final_m*100).toFixed(1)} cm away`)}"></button>`}).join("")+
+  `<span class="legend"><i style="background:var(--ok)"></i>${tt("AI が届いた","AI reached")}<i style="background:var(--ng)"></i>${tt("届かなかった（押すと再生）","missed (click to play)")}</span>`;
  document.querySelectorAll(".dot").forEach(b=>b.onclick=()=>{seed=parseInt(b.dataset.s,10);renderPicker();playMain();playCk()})}
-const JN=["肩ピッチ","肩ロール","肩ヨー","肘","手首ロール","手首ピッチ","手首ヨー","グリッパー（0=閉）"],JC=["#2456d6","#c0392b","#1f8a4c","#b7791f","#8e44ad","#16a2b8","#7f8c8d","#111111"];
+const JN_JA=["肩ピッチ","肩ロール","肩ヨー","肘","手首ロール","手首ピッチ","手首ヨー","グリッパー（0=閉）"],JN_EN=["shoulder pitch","shoulder roll","shoulder yaw","elbow","wrist roll","wrist pitch","wrist yaw","gripper (0 = closed)"],JC=["#2456d6","#c0392b","#1f8a4c","#b7791f","#8e44ad","#16a2b8","#7f8c8d","#111111"];
 function pill(id,ok,t){const e=$(id);e.textContent=t;e.className="pill "+(ok?"ok":"")}
 function dsChart(){const e=DS&&DS.plot[epSel];if(!e)return;const c=$("dchart"),g=c.getContext("2d"),W=c.width,H=c.height,m=40,css=getComputedStyle(document.body),ink=css.getPropertyValue("--ink");
  const all=e.state.concat(e.action).flat(),lo=Math.min(...all),hi=Math.max(...all),N=e.state[0].length,X=i=>m+(W-m-10)*i/Math.max(N-1,1),Y=v=>H-24-(H-40)*(v-lo)/Math.max(hi-lo,.05);
  g.clearRect(0,0,W,H);g.font="15px sans-serif";g.fillStyle=ink;g.strokeStyle=ink;g.globalAlpha=.4;g.beginPath();g.moveTo(m,6);g.lineTo(m,H-20);g.lineTo(W-6,H-20);g.stroke();g.globalAlpha=1;
- g.fillText(hi.toFixed(2)+" rad",2,16);g.fillText(lo.toFixed(2),2,H-24);g.fillText("0 → "+(N*DS.plot_every/DS.fps).toFixed(1)+" 秒",W-110,H-4);
+ g.fillText(hi.toFixed(2)+" rad",2,16);g.fillText(lo.toFixed(2),2,H-24);g.fillText("0 → "+(N*DS.plot_every/DS.fps).toFixed(1)+(LANG==="en"?" s":" 秒"),W-110,H-4);
  e.state.forEach((row,j)=>{g.strokeStyle=JC[j];g.lineWidth=2.5;g.setLineDash([]);g.beginPath();row.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke();
   g.lineWidth=1.5;g.setLineDash([5,5]);g.beginPath();e.action[j].forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke()});g.setLineDash([]);g.lineWidth=1}
-function renderSum(){const el=$("dsum");if(!S.datasets[dsel]){el.innerHTML="データを作る（または取り込む）と、ここに中身が出る。";DS=null;renderHead();return}
- if(!DS){el.textContent="読み込み中…";return}const d=DS,len=d.lengths,mean=(len.reduce((a,b)=>a+b,0)/len.length/d.fps).toFixed(1);
- el.innerHTML=`<div class="stats"><div><b>${d.episodes}</b> 本のお手本</div><div><b>${d.frames}</b> フレーム（${d.fps} Hz、1 本あたり約 ${mean} 秒）</div><div>目標の範囲 ${["x","y","z"].map((n,i)=>`${n} ${d.target_min[i].toFixed(2)}〜${d.target_max[i].toFixed(2)}`).join(" / ")} [m]</div></div>`+
-  (d.warnings.length?d.warnings.map(w=>`<div class="warn">注意: ${w}</div>`).join(""):'<div class="note ok">形・単位の簡単な検査は通った（警告なし）。</div>')+
-  `<div class="row" style="margin-top:8px"><label class="note">お手本を 1 本選ぶ <select id="epsel">${d.plot.map((p,i)=>`<option value="${i}" ${i===epSel?"selected":""}>#${p.episode}（目標 ${p.target.map(v=>v.toFixed(2)).join(", ")}）</option>`).join("")}</select></label></div>
-  <canvas id="dchart" width="1000" height="250"></canvas><div class="legend">${JN.slice(0,d.joints.length).map((n,i)=>`<i style="background:${JC[i]}"></i>${n}`).join(" ")}　<span class="note">実線 = いまの関節角（state）、点線 = 次の指令（action）。先頭 ${d.plot.length} 本まで表示</span></div>`;
+function renderSum(){const el=$("dsum");if(!S.datasets[dsel]){el.innerHTML=tt("データを作る（または取り込む）と、ここに中身が出る。","Create or import data and its contents appear here.");DS=null;renderHead();return}
+ if(!DS){el.textContent=tt("読み込み中…","Loading…");return}const d=DS,len=d.lengths,mean=(len.reduce((a,b)=>a+b,0)/len.length/d.fps).toFixed(1);
+ el.innerHTML=`<div class="stats"><div><b>${d.episodes}</b> ${tt("本のお手本","demonstrations")}</div><div><b>${d.frames}</b> ${tt(`フレーム（${d.fps} Hz、1 本あたり約 ${mean} 秒）`,`frames (${d.fps} Hz, about ${mean} s each)`)}</div><div>${tt("目標の範囲 ","Target range ")}${["x","y","z"].map((n,i)=>`${n} ${d.target_min[i].toFixed(2)}〜${d.target_max[i].toFixed(2)}`).join(" / ")} [m]</div></div>`+
+  (d.warnings.length?d.warnings.map(w=>`<div class="warn">${tt("注意: ","Warning: ")}${tr(w)}</div>`).join(""):`<div class="note ok">${tt("形・単位の簡単な検査は通った（警告なし）。","Passed the basic shape and unit checks (no warnings).")}</div>`)+
+  `<div class="row" style="margin-top:8px"><label class="note">${tt("お手本を 1 本選ぶ ","Pick a demo ")}<select id="epsel">${d.plot.map((p,i)=>`<option value="${i}" ${i===epSel?"selected":""}>#${p.episode} (${tt("目標","target")} ${p.target.map(v=>v.toFixed(2)).join(", ")})</option>`).join("")}</select></label></div>
+  <canvas id="dchart" width="1000" height="250"></canvas><div class="legend">${(LANG==="en"?JN_EN:JN_JA).slice(0,d.joints.length).map((n,i)=>`<i style="background:${JC[i]}"></i>${n}`).join(" ")}　<span class="note">${tt(`実線 = いまの関節角（state）、点線 = 次の指令（action）。先頭 ${d.plot.length} 本まで表示`,`Solid = current joint angles (state), dotted = next command (action). First ${d.plot.length} demos shown`)}</span></div>`;
  $("epsel").onchange=e=>{epSel=parseInt(e.target.value,10);dsChart()};dsChart();renderHead()}
-function renderHead(){const h=DS&&DS.head,el=$("headrows");if(!h){el.textContent="データを作る（または取り込む）と、実際の先頭 3 行がここに出る。見本の NPZ は「サンプルの NPZ を作る」（下）。";return}
- const f=a=>"["+a.map(v=>v.toFixed(2)).join(", ")+"]";el.innerHTML=`<div class="note">いま選んでいるデータの、1 本目の先頭 ${h.state.length} フレーム:</div><table class="fmt"><tr><th>フレーム</th><th>state (${h.state[0].length})</th><th>env_state (3)</th><th>action (${h.action[0].length})</th></tr>`+
+function renderHead(){const h=DS&&DS.head,el=$("headrows");if(!h){el.textContent=tt("データを作る（または取り込む）と、実際の先頭 3 行がここに出る。見本の NPZ は「サンプルの NPZ を作る」（下）。","Create or import data and its first 3 real rows appear here. For a sample NPZ, use \"Make sample NPZ\" below.");return}
+ const f=a=>"["+a.map(v=>v.toFixed(2)).join(", ")+"]";el.innerHTML=`<div class="note">${tt(`いま選んでいるデータの、1 本目の先頭 ${h.state.length} フレーム:`,`First ${h.state.length} frames of the first demo in the selected data:`)}</div><table class="fmt"><tr><th>${tt("フレーム","frame")}</th><th>state (${h.state[0].length})</th><th>env_state (3)</th><th>action (${h.action[0].length})</th></tr>`+
   h.state.map((_,i)=>`<tr><td>${i}</td><td><code>${f(h.state[i])}</code></td><td><code>${f(h.env_state[i])}</code></td><td><code>${f(h.action[i])}</code></td></tr>`).join("")+"</table>"}
 async function loadSum(){if(!S.datasets[dsel])return;const k=dsel;const r=await fetch("/api/dataset?name="+k);if(k!==dsel)return;
- if(r.ok){DS=await r.json();epSel=0}else{DS=null;$("dsum").innerHTML='<div class="warn">データを読めなかった: '+(await r.json().then(j=>j.error||j.message,()=>""))+"</div>";return}renderSum()}
+ if(r.ok){DS=await r.json();epSel=0}else{DS=null;$("dsum").innerHTML=`<div class="warn">${tt("データを読めなかった: ","Could not read the data: ")}`+tr(await r.json().then(j=>j.error||j.message,()=>""))+"</div>";return}renderSum()}
 function renderFlow(){const d=S.datasets,r=!!S.running,tr=S.trained_on;
- pill("p-fetch",S.done.fetch,S.done.fetch?"取得済み":"未取得");$("r-fetch").disabled=r||S.done.fetch;
- pill("p-practice",d.practice,d.practice?"あり":"なし");pill("p-teleop2",d.teleop,d.teleop?"あり":"なし");pill("p-teleop",d.teleop,d.teleop?"取り込み済み":"未取り込み");pill("p-sample",S.sample_npz,S.sample_npz?"data/sample_npz にある":"なし");
+ pill("p-fetch",S.done.fetch,S.done.fetch?tt("取得済み","Fetched"):tt("未取得","Not fetched"));$("r-fetch").disabled=r||S.done.fetch;
+ pill("p-practice",d.practice,d.practice?tt("あり","yes"):tt("なし","none"));pill("p-teleop2",d.teleop,d.teleop?tt("あり","yes"):tt("なし","none"));pill("p-teleop",d.teleop,d.teleop?tt("取り込み済み","imported"):tt("未取り込み","not imported"));pill("p-sample",S.sample_npz,S.sample_npz?tt("data/sample_npz にある","in data/sample_npz"):tt("なし","none"));
  ["r-gen","r-sample","r-import"].forEach(i=>$(i).disabled=r||!S.done.fetch&&i!=="r-import");$("r-train").disabled=r||!d[dsel];$("r-eval").disabled=r||!S.done.train;
- $("trainnote").textContent=tr?`いまの学習済みの重みは「${tr==="teleop"?"自分のテレオペ（NPZ）":"自動生成したお手本"}」で学習したもの。`:"CPU で約 3 分。下の「学習のようす」に曲線が出る。";
- const t=tr==="teleop";$("h-demo").textContent=t?"参考（計算した動き）":"お手本";$("w-demo").textContent=t?"取り込んだデータではなく、同じ目標を計算（IK）で解いた動き。比べるための参考。":"計算で作った、正解の動き。AI はこれだけを見て学ぶ。";
+ $("trainnote").textContent=tr?tt(`いまの学習済みの重みは「${tr==="teleop"?"自分のテレオペ（NPZ）":"自動生成したお手本"}」で学習したもの。`,`The current trained weights were trained on: ${tr==="teleop"?"my teleop (NPZ)":"auto-generated demos"}.`):tt("CPU で約 3 分。下の「学習のようす」に曲線が出る。","About 3 min on CPU. The curve appears under \"Training progress\" below.");
+ const t=tr==="teleop";$("h-demo").textContent=t?tt("参考（計算した動き）","Reference (computed motion)"):tt("お手本","Demonstration");$("w-demo").textContent=t?tt("取り込んだデータではなく、同じ目標を計算（IK）で解いた動き。比べるための参考。","Not your imported data: the same target solved by computation (IK), for comparison."):tt("計算で作った、正解の動き。AI はこれだけを見て学ぶ。","The correct motion made by computation. The AI learns from this alone.");
  const key=dsel+JSON.stringify(d)+(wasRunning&&!r?"x"+Date.now():"");if(d[dsel]&&(key!==sumKey)){sumKey=key;DS=null;renderSum();loadSum()}else if(!d[dsel]){sumKey=key;renderSum()}wasRunning=r}
 function render(){const d=S.done;renderFlow();
  $("stop").disabled=!S.running;$("viewer").disabled=!d.train||S.viewer;
@@ -232,8 +244,9 @@ function render(){const d=S.done;renderFlow();
  renderSetup();lossChart();renderResult();const sig=JSON.stringify([d,S.eval&&S.eval.seeds]);if(!$("picker").children.length||sig!==lastGen)renderPicker();
  const ck=S.loss&&S.loss.done&&S.ckpts.length>=3;$("ckpanels").hidden=!ck;
  if(d.fetch&&sig!==lastGen&&!S.running){lastGen=sig;playMain();if(ck)playCk()}
- else if(!d.fetch&&!$("v-demo").dataset.im){ph("v-demo","準備が終わると、ここでロボットが動く");ph("v-ACT","");ph("v-random","")}}
-async function poll(){try{S=await(await fetch("/api/status")).json();render()}catch(e){$("playmsg").textContent="サーバとつながらない。./run.sh gui を起動し直す"}}
+ else if(!d.fetch&&!$("v-demo").dataset.im){ph("v-demo",tt("準備が終わると、ここでロボットが動く","The robot moves here once setup finishes"));ph("v-ACT","");ph("v-random","")}}
+async function poll(){try{S=await(await fetch("/api/status")).json();render()}catch(e){$("playmsg").textContent=tt("サーバとつながらない。./run.sh gui を起動し直す","Cannot reach the server. Restart ./run.sh gui")}}
 $("replay").onclick=()=>{playMain();playCk()};
-poll();setInterval(poll,1000);
+$("lang").onclick=()=>{LANG=LANG==="en"?"ja":"en";localStorage.setItem("lang",LANG);applyStatic();sumKey="";if(S){render();renderPicker()}};
+applyStatic();poll();setInterval(poll,1000);
 </script></main></body></html>

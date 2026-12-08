@@ -32,7 +32,7 @@ Run from the repo root, one command at a time: `./run.sh setup` (Python 3.12, a 
 - Tested on macOS (Apple Silicon), Python 3.12 only. Linux, Windows and Python 3.13+ are untested.
 - The short run above (about 2 minutes) gives roughly ACT 3/30 and misses the criteria. This is expected with little data, not an error. The default `gen` and `train` reach 28/30.
 - `gen --episodes N` counts attempts; failed or colliding ones are dropped, so fewer are saved.
-- Ignore `objc: Class AVF... mysterious crashes` warnings on macOS. See `docs/pitfalls.md`.
+- Ignore `objc: Class AVF... mysterious crashes` warnings on macOS. See `docs/en/pitfalls.md`.
 - Never answer the yes/no prompt of `./run.sh real` on behalf of a human; it is unverified and moves a real robot.
 - Always use `./run.sh`, not bare `python`, so that the venv and PYTHONPATH are set.
-- Full English overview: `README.en.md`. Most other docs are in Japanese.
+- Full English overview: `README.en.md`. English docs: `docs/en/`. The GUI has an English switch; script log lines are still Japanese.

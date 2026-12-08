@@ -1,5 +1,7 @@
 # 実機へのデプロイ（未検証）
 
+日本語 | [English](en/deploy.md)
+
 **この ACT 方策を、実機の G1 で動かしたことは無い。動かしたのは sim だけ。**
 
 作りは姉妹リポジトリ [g1-reach-rl-starter](https://github.com/masayuki-kobayashi-aicle/g1-reach-rl-starter) の `docs/deploy.md` と同じ（`g1_imitation/deploy.py` はその制御ループのコピーで、方策だけ ACT に替えた）。
