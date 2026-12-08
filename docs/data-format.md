@@ -1,5 +1,7 @@
 # データの形式（取り込みの口）
 
+日本語 | [English](en/data-format.md)
+
 学習に渡すのは LeRobotDataset v3 形式（`lerobot==0.7.0`）。`g1_imitation/data.py` が作る。sim のデモも、実際のテレオペのデータも、同じ形にして入れる。
 
 | キー | 形 | 中身 |

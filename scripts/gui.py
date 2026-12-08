@@ -287,7 +287,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._ok_host():
             return self._send(403, {"error": "bad host"})
-        if self.path == "/":
+        if self.path.split("?")[0] == "/":  # ?lang=en などの付き方でも画面を返す
             return self._send(200, HTML.read_bytes(), "text/html")
         if self.path == "/api/status":
             return self._send(200, status())
