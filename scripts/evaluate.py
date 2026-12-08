@@ -43,6 +43,10 @@ def run_episode(env, seed, choose):
     return float(np.linalg.norm(obs["achieved_goal"] - obs["desired_goal"])), collided
 
 
+def per_seed(seeds, results):
+    return [{"seed": s, "final_m": d, "collided": bool(c)} for s, (d, c) in zip(seeds, results)]
+
+
 def summarize(name, results):
     dists = np.array([d for d, _ in results])
     return {"name": name, "episodes": len(results), "success": int((dists <= REACH_EPS).sum()),
@@ -70,14 +74,14 @@ def main():
         return rng.uniform(-1, 1, 7)
     random_fn.abs = False
 
-    rows = []
+    rows, detail = [], {}
     for name, fn in (("ACT", act_fn), ("random", random_fn)):
         res = []
         for s in seeds:
             if name == "ACT":
                 policy.reset()
             res.append(run_episode(env, s, fn))
-        rows.append(summarize(name, res))
+        rows.append(summarize(name, res)); detail[name] = per_seed(seeds, res)
     act_r, rnd_r = rows
     checks = {
         f"成功 {act_r['success']}/{act_r['episodes']}（基準 {MIN_SUCCESS} 以上）": act_r["success"] >= MIN_SUCCESS,
@@ -95,7 +99,7 @@ def main():
     for k, ok in checks.items():
         print(("達成  " if ok else "未達  ") + k)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps({"seeds": seeds, "ik_scanned": scanned, "rows": rows,
+    Path(args.out).write_text(json.dumps({"seeds": seeds, "ik_scanned": scanned, "rows": rows, "per_seed": detail,
                                           "checks": {k: bool(v) for k, v in checks.items()}}, ensure_ascii=False, indent=1))
 
 

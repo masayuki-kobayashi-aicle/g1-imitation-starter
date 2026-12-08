@@ -21,17 +21,21 @@ ROOT = Path(__file__).resolve().parent.parent
 HTML = ROOT / "g1_imitation" / "web" / "index.html"
 HOST, PORT = "127.0.0.1", 8765
 LOG_LINES, NOISE = 300, ("objc[", "Map:", "W12", "Warning", "Loading weights")
-FRAME_SIZE, JPEG_QUALITY = (480, 360), 80
+FRAME_SIZE, JPEG_QUALITY = (400, 300), 78
+CKPT_DIR = "runs/act/checkpoints"
 # 画面から実行できる手順と、受け付ける数の範囲（引数は数だけ。文字列は渡さない）
 STEPS = {"fetch": None, "gen": ("--episodes", 10, 1000), "train": ("--steps", 100, 20000), "eval": None}
+ALL_ORDER = ("fetch", "gen", "train", "eval")  # 「全部実行」の順。済みの手順は飛ばす
 DONE_FILES = {"fetch": "models/unitree-g1-mujoco/assets/scene_33dof.xml", "gen": "data/g1-reach-demos/meta/info.json",
               "train": "runs/act/config.json", "eval": "runs/eval.json"}
 
 lock = threading.Lock()
-job = {"step": None, "proc": None, "log": collections.deque(maxlen=LOG_LINES), "code": None}
+job = {"step": None, "proc": None, "log": collections.deque(maxlen=LOG_LINES), "code": None, "busy": False}
 viewer = {"proc": None}
 render_pool = ThreadPoolExecutor(max_workers=1)  # GL は作ったスレッドでしか使えないので、描画は常に同じ 1 本で行う
 _sim = {}
+_cache = {}  # (種類, 目標, 重み, 世代) → 結果。描画スレッドだけが触る
+generation = {"n": 0}  # 手順が終わるたびに増やす（古い結果・古い重みを捨てるため）
 
 
 def read_json(rel):
@@ -39,13 +43,24 @@ def read_json(rel):
     return json.loads(p.read_text()) if p.exists() else None
 
 
+def is_busy():
+    """手順が走っているか（lock を持って呼ぶ）。「全部実行」は手順の合間も実行中とみなす。"""
+    return bool(job["busy"] or (job["proc"] and job["proc"].poll() is None))
+
+
+def ckpt_names():
+    d = ROOT / CKPT_DIR
+    return sorted(p.name for p in d.iterdir() if (p / "config.json").exists()) if d.exists() else []
+
+
 def status():
     done = {k: (ROOT / v).exists() for k, v in DONE_FILES.items()}
     info = read_json("data/g1-reach-demos/meta/info.json") or {}
     with lock:
-        running = job["step"] if job["proc"] and job["proc"].poll() is None else None
+        running = job["step"] if is_busy() else None
         return {"done": done, "running": running, "code": job["code"], "log": list(job["log"]),
                 "episodes": info.get("total_episodes"), "eval": read_json("runs/eval.json"),
+                "loss": read_json("runs/act/loss.json"), "ckpts": ckpt_names(), "step": job["step"],
                 "viewer": bool(viewer["proc"] and viewer["proc"].poll() is None)}
 
 
@@ -57,11 +72,45 @@ def pump(proc):
                 job["log"].append(line)
     code = proc.wait()
     with lock:
+        generation["n"] += 1
         job["code"] = code
         job["log"].append(f"--- 終了（コード {code}）---")
 
 
+def start_all():
+    """未実行の手順を順に走らせる。途中で失敗したら止める。"""
+    todo = [s for s in ALL_ORDER if not (ROOT / DONE_FILES[s]).exists()] or ["eval"]
+    with lock:
+        if is_busy():
+            return 409, f"{job['step']} を実行中"
+        job.update(step="all", code=None, busy=True, proc=None)
+        job["log"].clear()
+
+    def run_all():
+        try:
+            run_steps()
+        finally:
+            with lock:
+                job["busy"] = False
+
+    def run_steps():
+        for step in todo:
+            args = ["--episodes", "200"] if step == "gen" else []
+            with lock:
+                job["step"] = step; job["log"].append(f"$ ./run.sh {step} {' '.join(args)}")
+                proc = subprocess.Popen([str(ROOT / "run.sh"), step, *args], cwd=ROOT, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True, start_new_session=True)
+                job["proc"] = proc
+            pump(proc)
+            if proc.returncode != 0:
+                return
+    threading.Thread(target=run_all, daemon=True).start()
+    return 200, "started"
+
+
 def start(step, n):
+    if step == "all":
+        return start_all()
     if step not in STEPS:
         return 400, "知らない手順"
     args = []
@@ -73,7 +122,7 @@ def start(step, n):
             return 400, f"数は {lo}〜{hi} の整数"
         args = [flag, str(n)]
     with lock:
-        if job["proc"] and job["proc"].poll() is None:
+        if is_busy():
             return 409, f"{job['step']} を実行中"
         proc = subprocess.Popen([str(ROOT / "run.sh"), step, *args], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, start_new_session=True)
@@ -104,20 +153,30 @@ def open_viewer():
 
 
 def _sim_state():
-    """初回だけ、環境・方策・描画を作る（描画スレッドの中で呼ぶ）。"""
+    """初回だけ、環境・描画を作る（描画スレッドの中で呼ぶ）。"""
     if not _sim:
         import mujoco
         from g1_imitation.env import G1ReachEnv
-        from g1_imitation.policy import load_policy
         from g1_imitation.rollout import XML, set_camera
         os.chdir(ROOT)
         env = G1ReachEnv(XML)
         cam = mujoco.MjvCamera(); set_camera(cam)
-        _sim.update(env=env, cam=cam, rend=mujoco.Renderer(env.m, FRAME_SIZE[1], FRAME_SIZE[0]), bundle=load_policy("runs/act"))
+        _sim.update(env=env, cam=cam, rend=mujoco.Renderer(env.m, FRAME_SIZE[1], FRAME_SIZE[0]), bundles={})
     return _sim
 
 
-def _frames(kind, seed):
+def _bundle(s, ckpt):
+    from g1_imitation.policy import load_policy
+    key = (ckpt, generation["n"])
+    if key not in s["bundles"]:
+        s["bundles"] = {key: load_policy(ROOT / CKPT_DIR / ckpt if ckpt else ROOT / "runs/act")}  # 古い重みは捨てる
+    return s["bundles"][key]
+
+
+def _frames(kind, seed, ckpt):
+    key = (kind, seed, ckpt, generation["n"])
+    if key in _cache:
+        return _cache[key]
     from PIL import Image
     from g1_imitation.rollout import add_marker, rollout
     s, frames = _sim_state(), []
@@ -129,16 +188,34 @@ def _frames(kind, seed):
         Image.fromarray(s["rend"].render()).save(buf, "JPEG", quality=JPEG_QUALITY)
         frames.append(base64.b64encode(buf.getvalue()).decode())
 
-    res = rollout(s["env"], s["bundle"], kind, seed, on_step)
-    return {"frames": frames, "dists": res["dists"], "final": res["final"], "success": res["success"], "collided": res["collided"]}
+    res = rollout(s["env"], _bundle(s, ckpt) if kind == "ACT" else None, kind, seed, on_step)
+    _cache.clear() if len(_cache) > 60 else None
+    _cache[key] = {"frames": frames, "dists": res["dists"], "final": res["final"], "success": res["success"], "collided": res["collided"]}
+    return _cache[key]
 
 
-def play(kind, seed):
-    if kind not in ("ACT", "random") or not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < 10**6:
-        return 400, "kind か seed が不正"
-    if not (ROOT / DONE_FILES["fetch"]).exists() or not (ROOT / DONE_FILES["train"]).exists():
-        return 409, "先に fetch と train をする"
-    return 200, render_pool.submit(_frames, kind, seed).result()
+def _play_all(runs):
+    return {name: _frames(*args) for name, args in runs}
+
+
+def play(body):
+    """body: {"seed": 目標, "kinds": ["demo","ACT","random"], "ckpts": ["step_0000", ...] (任意)}。名前 → 結果の辞書を返す。"""
+    seed, kinds, ckpts = body.get("seed"), body.get("kinds") or [], body.get("ckpts") or []
+    if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed < 10**6:
+        return 400, "seed が不正"
+    if not isinstance(kinds, list) or not isinstance(ckpts, list) or len(kinds) + len(ckpts) > 6:
+        return 400, "kinds / ckpts が不正"
+    if any(k not in ("demo", "ACT", "random") for k in kinds):
+        return 400, "kind が不正"
+    known = ckpt_names()
+    if any(c not in known for c in ckpts):
+        return 400, "知らない途中の重み"
+    if not (ROOT / DONE_FILES["fetch"]).exists():
+        return 409, "先にモデル取得（fetch）をする"
+    if "ACT" in kinds and not (ROOT / DONE_FILES["train"]).exists():
+        return 409, "先に学習（train）をする"
+    runs = [(k, (k, seed, None)) for k in kinds] + [(c, ("ACT", seed, c)) for c in ckpts]
+    return 200, render_pool.submit(_play_all, runs).result()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -179,7 +256,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/view":
                 code, msg = open_viewer()
             elif self.path == "/api/play":
-                code, msg = play(body.get("kind"), body.get("seed"))
+                code, msg = play(body)
             else:
                 code, msg = 404, "not found"
         except Exception as e:  # 画面には平易な文言、詳細は端末に出す
