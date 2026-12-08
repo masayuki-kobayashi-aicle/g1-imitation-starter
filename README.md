@@ -25,7 +25,7 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 - **IK**: 手先をこの位置に置くには、各関節を何度にすればよいか、を計算する方法。
 - **sim**: パソコンの中のロボット（MuJoCo）。実機は使わない。
 
-**自分のデータで試すには**: `docs/data-format.md` の形（NPZ）にして `./run.sh import <フォルダ>`、そのあと `./run.sh train --data data/teleop`。
+**自分のデータで試すには**: 画面の「1 データ → 自分の NPZ を取り込む」（形式は `docs/data-format.md`）。コマンドなら `./run.sh import <フォルダ>` → `./run.sh train --data data/teleop`。形式の見本は `./run.sh sample`。自分の課題に変えるときは `docs/fork-guide.md`。**本数が少ないと届かない**（サンプルの 12 本・600 ステップでは 6/30）。
 
 ## 持ち帰れるもの
 - LeRobot（`lerobot==0.7.0`）の `LeRobotDataset`（v3 形式）にデータを書く最小のコード（`g1_imitation/data.py`、約 40 行）
@@ -45,6 +45,7 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 ./run.sh gui     # ブラウザの画面（http://127.0.0.1:8765）。お手本・学習した AI・ランダムを同じ目標で並べて再生し、学習曲線と学習前後の動きも見られる
 ./run.sh view    # MuJoCo の画面で、学習した ACT が G1 の腕を動かすのを見る
 ./run.sh sim     # 実機と同じ制御ループを sim で通す（TARGET="x y z" で目標を変える）
+./run.sh sample                    # 取り込み練習用の NPZ を data/sample_npz に作る
 ./run.sh import <npz のフォルダ>   # 自分のテレオペのデータを取り込む（docs/data-format.md）
 ./run.sh real <iface>              # 実機。画面に「未検証」を出し、人が yes と入力するまで何も送らない
 ```
@@ -63,7 +64,7 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 クリーン clone（Python 3.12、2026-12-07）で setup から通し直し、同じ数値になった（コミット ce1ab4a、ローカルの clone。GitHub 経由ではない）。数値は環境（依存のバージョン、学習のシード）で揺れる。**学習と評価は、それぞれ 1 回ずつしか回していない。**
 
 ## 限界（正直に）
-- **gui は自分のパソコンの中だけで動く**（127.0.0.1 にしか待ち受けない）。画面から実行できるのは fetch / gen / train / eval（と、それをまとめた「準備」）だけで、実機は動かさない。`./run.sh view` の MuJoCo の画面は、macOS では `mjpython` で起動する（run.sh が選ぶ）。Linux・Windows では試していない。
+- **gui は自分のパソコンの中だけで動く**（127.0.0.1 にしか待ち受けない）。画面から実行できるのは fetch / gen / sample / import / train / eval（と、それをまとめた「準備」）だけで、実機は動かさない。`./run.sh view` の MuJoCo の画面は、macOS では `mjpython` で起動する（run.sh が選ぶ）。Linux・Windows では試していない。
 - **実機で動かしたことは無い。** デプロイのコードは、姉妹リポジトリの（実機で確認済みの作りに合わせた）ものをコピーして方策だけ替えたが、ACT で動かしたのは sim だけ。目標位置を得る知覚も無い。
 - **お手本は人のテレオペではなく、スクリプトの IK。** 動きが一通りしかなく、人のデータにある揺らぎ・ばらつきは入っていない。ACT の「お手本を真似る」力は見られるが、人のデータでの強さは確かめていない。
 - **評価の目標は、IK のお手本が届く目標だけ**（47 個中 30 個）。お手本が届かない目標（約 1/3）は評価していない。
@@ -73,7 +74,7 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 
 ## 構成
 ```
-run.sh                  入口（setup / fetch / gen / train / eval / sim / import / real / gui / view）
+run.sh                  入口（setup / fetch / gen / sample / import / train / eval / sim / real / gui / view）
 g1_imitation/env.py     環境（姉妹リポジトリのコピー + 絶対角度で動かす step_abs）
 g1_imitation/demo.py    IK のデモ（減衰最小二乗）
 g1_imitation/data.py    LeRobotDataset の作成
@@ -81,9 +82,10 @@ g1_imitation/policy.py  ACT の組み立て・読み込み・推論
 g1_imitation/rollout.py  1 エピソードを sim で動かす共通の関数（gui と view が使う）
 g1_imitation/web/       gui の画面（index.html 1 枚）
 g1_imitation/deploy.py  制御ループ（SimBackend / UnitreeBackend）と安全
-scripts/                fetch_model / gen_demos / import_teleop / train / evaluate / deploy / gui / view
+scripts/                fetch_model / gen_demos / make_sample_npz / import_teleop / train / evaluate / deploy / gui / view
 docs/criteria.md        合格の基準（結果を見る前に決めた）
 docs/data-format.md     データの形式と、自分のデータの入れ方
+docs/fork-guide.md      フォークして自分の課題に変えるとき、触る場所と決めること
 docs/pitfalls.md        つまずきやすい所
 docs/deploy.md          実機（未検証）
 ```

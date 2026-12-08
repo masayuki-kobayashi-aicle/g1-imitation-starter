@@ -1,4 +1,4 @@
-"""ローカルの Web 画面。ボタンでデモ生成・学習・評価を実行し、結果の表と、G1 が動く様子を見る。
+"""ローカルの Web 画面。データ（作る／取り込む）→ 学習 → 採点を実行し、データの中身・学習のようす・G1 の動きを見る。
 
 使い方: ./run.sh gui   → ブラウザが開く（http://127.0.0.1:8765）
 自分のパソコンの中だけで動く（127.0.0.1 にしか待ち受けない）。実行できるのは run.sh の決まった手順だけ。
@@ -24,10 +24,16 @@ LOG_LINES, NOISE = 300, ("objc[", "Map:", "W12", "Warning", "Loading weights")
 FRAME_SIZE, JPEG_QUALITY = (400, 300), 78
 CKPT_DIR = "runs/act/checkpoints"
 # 画面から実行できる手順と、受け付ける数の範囲（引数は数だけ。文字列は渡さない）
-STEPS = {"fetch": None, "gen": ("--episodes", 10, 1000), "train": ("--steps", 100, 20000), "eval": None}
+STEPS = {"fetch": None, "gen": ("--episodes", 10, 1000), "sample": ("--episodes", 5, 200), "import": None,
+         "train": ("--steps", 100, 20000), "eval": None}
+DEFAULT_N = {"gen": 200, "sample": 20, "train": 3000}
+DATASETS = {"practice": "data/g1-reach-demos", "teleop": "data/teleop"}  # 学習に使えるデータ（名前 → 場所）
+SAMPLE_DIR = "data/sample_npz"
 ALL_ORDER = ("fetch", "gen", "train", "eval")  # 「全部実行」の順。済みの手順は飛ばす
 DONE_FILES = {"fetch": "models/unitree-g1-mujoco/assets/scene_33dof.xml", "gen": "data/g1-reach-demos/meta/info.json",
               "train": "runs/act/config.json", "eval": "runs/eval.json"}
+summary_cache = {}
+summary_lock = threading.Lock()
 
 lock = threading.Lock()
 job = {"step": None, "proc": None, "log": collections.deque(maxlen=LOG_LINES), "code": None, "busy": False}
@@ -60,7 +66,9 @@ def status():
         running = job["step"] if is_busy() else None
         return {"done": done, "running": running, "code": job["code"], "log": list(job["log"]),
                 "episodes": info.get("total_episodes"), "eval": read_json("runs/eval.json"),
-                "loss": read_json("runs/act/loss.json"), "ckpts": ckpt_names(), "step": job["step"],
+                "loss": read_json("runs/act/loss.json"), "trained_on": (read_json("runs/act/train_meta.json") or {}).get("data"),
+                "datasets": {k: (ROOT / v / "meta" / "info.json").exists() for k, v in DATASETS.items()},
+                "sample_npz": any((ROOT / SAMPLE_DIR).glob("*.npz")), "ckpts": ckpt_names(), "step": job["step"],
                 "viewer": bool(viewer["proc"] and viewer["proc"].poll() is None)}
 
 
@@ -108,19 +116,48 @@ def start_all():
     return 200, "started"
 
 
-def start(step, n):
+def check_src(src):
+    """取り込む NPZ のフォルダを検査して、絶対パスを返す。だめなら (None, 理由)。"""
+    if not isinstance(src, str) or not src.strip() or len(src) > 500 or src.startswith("-"):
+        return None, "フォルダの場所が不正"
+    d = (ROOT / os.path.expanduser(src.strip())).resolve()
+    if not d.is_dir() or not any(d.glob("*.npz")):
+        return None, f"{src} というフォルダが無いか、*.npz が入っていない"
+    return str(d), None
+
+
+def build_args(step, body):
+    """手順ごとの引数を作る。引数は検査済みの数と、決まった名前だけ。(args, エラー) を返す。"""
+    n = body.get("n")
+    if step == "import":
+        src, err = check_src(body.get("src"))
+        return ([src, "--root", DATASETS["teleop"]] + (["--replace"] if body.get("replace") is True else []), err)
+    if step not in DEFAULT_N:
+        return [], None
+    flag, lo, hi = STEPS[step]
+    n = DEFAULT_N[step] if n is None else n
+    if not isinstance(n, int) or isinstance(n, bool) or not lo <= n <= hi:
+        return [], f"数は {lo}〜{hi} の整数"
+    args = [flag, str(n)]
+    if step == "sample":
+        args += ["--out", SAMPLE_DIR]
+    if step == "train":
+        data = body.get("data", "practice")
+        if data not in DATASETS or not (ROOT / DATASETS[data] / "meta" / "info.json").exists():
+            return [], "そのデータはまだ無い"
+        args += ["--data", DATASETS[data]]
+    return args, None
+
+
+def start(body):
+    step = body.get("step")
     if step == "all":
         return start_all()
     if step not in STEPS:
         return 400, "知らない手順"
-    args = []
-    if STEPS[step]:
-        flag, lo, hi = STEPS[step]
-        if n is None:
-            n = {"gen": 200, "train": 3000}[step]
-        if not isinstance(n, int) or isinstance(n, bool) or not lo <= n <= hi:
-            return 400, f"数は {lo}〜{hi} の整数"
-        args = [flag, str(n)]
+    args, err = build_args(step, body)
+    if err:
+        return 400, err
     with lock:
         if is_busy():
             return 409, f"{job['step']} を実行中"
@@ -130,6 +167,21 @@ def start(step, n):
         job["log"].clear(); job["log"].append(f"$ ./run.sh {step} {' '.join(args)}")
     threading.Thread(target=pump, args=(proc,), daemon=True).start()
     return 200, "started"
+
+
+def dataset_summary(name):
+    """学習に使うデータの中身（エピソード数・軌跡・警告）。作り直されたら取り直す。"""
+    if name not in DATASETS:
+        return 400, "知らないデータ"
+    info = ROOT / DATASETS[name] / "meta" / "info.json"
+    if not info.exists():
+        return 409, "そのデータはまだ無い"
+    stamp = info.stat().st_mtime
+    with summary_lock:
+        if summary_cache.get(name, (None,))[0] != stamp:
+            from g1_imitation.dataset_summary import summarize
+            summary_cache[name] = (stamp, summarize(ROOT / DATASETS[name]))
+        return 200, summary_cache[name][1]
 
 
 def stop():
@@ -239,6 +291,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, HTML.read_bytes(), "text/html")
         if self.path == "/api/status":
             return self._send(200, status())
+        if self.path.startswith("/api/dataset?name="):
+            try:
+                code, msg = dataset_summary(self.path.split("=", 1)[1])
+            except Exception as e:
+                import traceback; traceback.print_exc()
+                return self._send(500, {"error": f"データを読めなかった: {type(e).__name__}。端末のログを見る"})
+            return self._send(code, msg if code == 200 else {"message": msg})
         self._send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -250,7 +309,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": "JSON が読めない"})
         try:
             if self.path == "/api/run":
-                code, msg = start(body.get("step"), body.get("n"))
+                code, msg = start(body)
             elif self.path == "/api/stop":
                 code, msg = stop()
             elif self.path == "/api/view":

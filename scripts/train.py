@@ -76,5 +76,6 @@ while step < args.steps:
         if step >= args.steps:
             break
 save(out)
+(out / "train_meta.json").write_text(json.dumps({"data": Path(args.data).name, "steps": args.steps, "episodes": ds.meta.total_episodes}))
 write_log(log_steps, log_loss, True)
 print("saved:", out)

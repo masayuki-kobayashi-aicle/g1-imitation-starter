@@ -8,7 +8,7 @@
 main{max-width:1060px;margin:0 auto;padding:28px 16px 80px}h1{font-size:26px;line-height:1.35;margin:0 0 8px}
 h2{font-size:18px;margin:34px 0 4px}.sub{color:var(--sub);margin:0 0 12px;font-size:14px}.lead{font-size:16px;margin:0 0 6px}
 .banner{background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:16px;margin:18px 0;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-.banner[hidden]{display:none}.banner b{font-size:16px}.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;width:260px}.bar i{display:block;height:100%;background:var(--acc);width:0}
+[hidden]{display:none!important}.banner b{font-size:16px}.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;width:260px}.bar i{display:block;height:100%;background:var(--acc);width:0}
 button{font:inherit;padding:7px 16px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
 button.ghost{background:transparent;color:var(--acc)}button:disabled{opacity:.4;cursor:not-allowed}
 input,select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}input[type=number]{width:84px}
@@ -30,6 +30,12 @@ details{background:var(--card);border:1px solid var(--line);border-radius:12px;p
 .badge{font-size:12px;padding:0 8px;border-radius:99px;border:1px solid var(--line);color:var(--sub);float:right}.badge.done{color:var(--ok);border-color:var(--ok)}.badge.run{color:var(--acc);border-color:var(--acc)}
 pre{background:#0f1319;color:#d7dde8;padding:10px;border-radius:8px;height:150px;overflow:auto;margin:6px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}
 dl{margin:8px 0 0;font-size:14px}dt{font-weight:600;margin-top:6px}dd{margin:0;color:var(--sub)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.msg{min-height:20px;font-size:13px}
+.tabs{display:flex;gap:8px;margin:8px 0}.tab{background:transparent;color:var(--ink);border-color:var(--line)}.tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}.step h3{margin:0 0 2px;font-size:16px}
+.step .n{display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;margin-right:6px}
+.warn{background:rgba(183,121,31,.12);border:1px solid var(--warn);color:var(--ink);border-radius:8px;padding:6px 10px;margin:6px 0;font-size:13.5px}
+.stats{display:flex;gap:22px;flex-wrap:wrap;margin:8px 0;font-size:14px}.stats b{font-size:20px}
+input[type=text]{width:320px;max-width:100%}.pill{font-size:12.5px;padding:1px 9px;border-radius:99px;border:1px solid var(--line);color:var(--sub)}.pill.ok{color:var(--ok);border-color:var(--ok)}
 </style></head><body><main>
 
 <h1>ロボットに「お手本」を見せて、真似させる</h1>
@@ -38,11 +44,37 @@ dl{margin:8px 0 0;font-size:14px}dt{font-weight:600;margin-top:6px}dd{margin:0;c
 
 <div class="banner" id="setup" hidden></div>
 
-<h2>1. お手本と、真似した結果を見比べる</h2>
+<h2>あなたの番: データ → 学習 → 採点</h2>
+<p class="sub">3 つを順に。自分のテレオペのデータ（NPZ）を使うこともできる。形式は docs/data-format.md。</p>
+
+<div class="step"><h3><span class="n">1</span>データを用意して、中身を確かめる</h3>
+ <div class="row note" style="margin:4px 0">G1 のモデル（sim に必要）: <span class="pill" id="p-fetch">未取得</span><button class="ghost" id="r-fetch">取得する</button></div>
+ <div class="tabs"><button class="tab on" id="t-practice">練習用に作る</button><button class="tab" id="t-teleop">自分の NPZ を取り込む</button></div>
+ <div id="pane-practice" class="row"><label class="note">本数 <input type="number" id="n-gen" value="200" min="10" max="1000"></label><button id="r-gen">お手本を作る</button><span class="note">計算（IK）で自動生成。約 2 分</span></div>
+ <div id="pane-teleop" hidden>
+  <div class="row"><label class="note">NPZ のフォルダ <input type="text" id="src" value="data/sample_npz"></label><button id="r-import">取り込む</button><span class="pill" id="p-teleop"></span></div>
+  <div class="row note" style="margin-top:6px">NPZ が手元になければ、見本を作れる: <label>本数 <input type="number" id="n-sample" value="20" min="5" max="200"></label><button class="ghost" id="r-sample">サンプルの NPZ を作る</button><span class="pill" id="p-sample"></span></div>
+ </div>
+ <div class="row" style="margin-top:12px"><b style="font-size:14px">学習に使うデータ:</b>
+  <label><input type="radio" name="dsel" value="practice" checked> 練習用 <span class="pill" id="p-practice"></span></label>
+  <label><input type="radio" name="dsel" value="teleop"> 取り込んだ NPZ <span class="pill" id="p-teleop2"></span></label></div>
+ <div id="dsum" class="note">データを作る（または取り込む）と、ここに中身が出る。</div>
+</div>
+
+<div class="step"><h3><span class="n">2</span>学習する</h3>
+ <div class="row"><label class="note">ステップ数 <input type="number" id="n-train" value="3000" min="100" max="20000"></label><button id="r-train">このデータで学習する</button><span class="note" id="trainnote">CPU で約 3 分。下の「学習のようす」に曲線が出る。</span></div></div>
+
+<div class="step"><h3><span class="n">3</span>採点する</h3>
+ <div class="row"><button id="r-eval">採点する</button><span class="note">学習に使っていない 30 個の目標で動かし、届いたか数える（G1 の到達課題。自分の課題に変えるには docs/fork-guide.md）。</span></div></div>
+
+<div class="row"><b style="font-size:13px">実行ログ</b><button class="ghost" id="stop" disabled>止める</button><span class="msg" id="msg"></span></div>
+<pre id="log">（まだ何も実行していない）</pre>
+
+<h2>結果 1. お手本と、真似した結果を見比べる</h2>
 <p class="sub">同じ目標で、3 つの動きを並べて再生する。下の丸で目標を選べる。</p>
 <div class="picker" id="picker"></div>
 <div class="panels">
-  <div class="panel"><h3>お手本</h3><p class="what">計算で作った、正解の動き。AI はこれだけを見て学ぶ。</p><div id="v-demo"></div><p class="cap" id="c-demo"></p></div>
+  <div class="panel"><h3 id="h-demo">お手本</h3><p class="what" id="w-demo">計算で作った、正解の動き。AI はこれだけを見て学ぶ。</p><div id="v-demo"></div><p class="cap" id="c-demo"></p></div>
   <div class="panel"><h3>学習した AI（ACT）</h3><p class="what">お手本を真似て学んだ AI。この目標は、学習では見ていない。</p><div id="v-ACT"></div><p class="cap" id="c-ACT"></p></div>
   <div class="panel"><h3>何も学んでいない</h3><p class="what">でたらめに動かした場合。比べるための基準。</p><div id="v-random"></div><p class="cap" id="c-random"></p></div>
 </div>
@@ -50,7 +82,7 @@ dl{margin:8px 0 0;font-size:14px}dt{font-weight:600;margin-top:6px}dd{margin:0;c
 <canvas id="chart" width="1000" height="260"></canvas>
 <p class="note">縦: 手先と目標の距離（小さいほど近い）。横: 時間（1 秒）。点線（3 cm）より下に入れば「届いた」。</p>
 
-<h2>2. 学習のようす（AI が上手くなっていく）</h2>
+<h2>結果 2. 学習のようす（AI が上手くなっていく）</h2>
 <p class="sub">学習は、お手本との違い（損失）を小さくしていく作業。曲線が下がるほど、お手本に近い動きをする。</p>
 <canvas id="loss" width="1000" height="240"></canvas>
 <p class="note" id="lossnote">学習すると、ここに曲線が出る。</p>
@@ -60,15 +92,11 @@ dl{margin:8px 0 0;font-size:14px}dt{font-weight:600;margin-top:6px}dd{margin:0;c
   <div class="panel"><h3 id="k-t2"></h3><p class="what">学習が終わった状態。</p><div id="v-k2"></div><p class="cap" id="c-k2"></p></div>
 </div>
 
-<h2>3. 数で採点する</h2>
+<h2>結果 3. 数で採点する</h2>
 <p class="sub">学習に使っていない 30 個の目標で、最後に手先が目標の 3 cm 以内に入ったかを数える。基準は、結果を見る前に決めた。</p>
 <div id="result" class="note">準備が終わると、ここに結果が出る。</div>
 
-<details><summary>準備・実行・用語（詳細）</summary>
-<p class="note">上の流れを自分で動かすには、①〜④を順に実行する（まとめて実行は、画面の上のボタン）。</p>
-<div class="flow" id="flow"></div>
-<div class="row"><b style="font-size:13px">実行ログ</b><button class="ghost" id="stop" disabled>止める</button><span class="msg" id="msg"></span></div>
-<pre id="log">（まだ何も実行していない）</pre>
+<details><summary>用語・そのほか</summary>
 <dl>
 <dt>お手本（デモ）</dt><dd>「この目標なら、各瞬間に関節をこう動かす」という正解の記録。本物は人がロボットを操作して取る（テレオペ）。ここでは練習用に、計算（IK）で自動生成している。</dd>
 <dt>ACT</dt><dd>お手本を真似るニューラルネット。次の 1 手ではなく、先の 10 手（0.2 秒分）をまとめて出す。</dd>
@@ -81,20 +109,20 @@ dl{margin:8px 0 0;font-size:14px}dt{font-weight:600;margin-top:6px}dd{margin:0;c
 
 <script>
 const $=id=>document.getElementById(id),KINDS=["demo","ACT","random"],EPS=0.03,FRAME_MS=50;
-const STEPS=[
- {id:"fetch",t:"① モデル取得",i:"なし",p:"公式の G1 モデル（約 54 MB）を取る",o:"models/"},
- {id:"gen",t:"② お手本づくり",i:"G1 のモデル",p:"計算で「目標へ手を伸ばす動き」を作る。届かない・ぶつかる動きは捨てる",o:"お手本データ",n:{label:"本数",v:200,min:10,max:1000}},
- {id:"train",t:"③ 学習",i:"お手本データ",p:"ACT がお手本を真似るよう調整（CPU で約 3 分）",o:"runs/act",n:{label:"ステップ",v:3000,min:100,max:20000}},
- {id:"eval",t:"④ 採点",i:"学習済み ACT",p:"30 個の目標で動かし、届いたか数える",o:"結果の表"}];
-const NAME={fetch:"① モデル取得",gen:"② お手本づくり",train:"③ 学習",eval:"④ 採点",all:"準備"};
-let S=null,seed=null,timer=null,busy=false,started=false,lastGen="",shownCk=false;
-$("flow").innerHTML=STEPS.map(s=>`<div class="card"><span class="badge" id="b-${s.id}">未実行</span><h4>${s.t}</h4><p class="io"><b>入力</b> ${s.i}<br><b>処理</b> ${s.p}<br><b>出力</b> ${s.o}</p>
-<div class="row">${s.n?`<label class="note">${s.n.label} <input type="number" id="n-${s.id}" value="${s.n.v}" min="${s.n.min}" max="${s.n.max}"></label>`:""}<button id="r-${s.id}">実行</button></div></div>`).join("");
+const NAME={fetch:"モデル取得",gen:"お手本づくり",sample:"サンプル NPZ づくり",import:"取り込み",train:"学習",eval:"採点",all:"準備"};
+let S=null,seed=null,timer=null,busy=false,lastGen="",dsel="practice",sumKey="",wasRunning=null,DS=null,epSel=0;
 async function post(path,body){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 const msg=(t,bad)=>{$("msg").textContent=t;$("msg").className="msg "+(bad?"ng":"")};
-STEPS.forEach(s=>$("r-"+s.id).onclick=async()=>{
- if(s.id==="gen"&&S.done.gen&&!confirm("お手本を作り直す。いまのお手本は消える（学習済みの重みは残る）。続けるか"))return;
- const b={step:s.id};if(s.n)b.n=parseInt($("n-"+s.id).value,10);const{ok,j}=await post("/api/run",b);msg(ok?"":j.message||j.error,!ok);poll()});
+const num=id=>parseInt($(id).value,10);
+async function run(body){const{ok,j}=await post("/api/run",body);msg(ok?"":j.message||j.error,!ok);poll()}
+$("r-fetch").onclick=()=>run({step:"fetch"});
+$("r-gen").onclick=()=>{if(S.datasets.practice&&!confirm("練習用のお手本を作り直す。いまのものは消える（学習済みの重みは残る）。続けるか"))return;run({step:"gen",n:num("n-gen")})};
+$("r-sample").onclick=()=>run({step:"sample",n:num("n-sample")});
+$("r-import").onclick=()=>{if(S.datasets.teleop&&!confirm("取り込み済みのデータを、このフォルダの内容で置き換える。続けるか"))return;run({step:"import",src:$("src").value,replace:!!S.datasets.teleop})};
+$("r-train").onclick=()=>run({step:"train",n:num("n-train"),data:dsel});
+$("r-eval").onclick=()=>run({step:"eval"});
+document.querySelectorAll('input[name=dsel]').forEach(r=>r.onchange=()=>{dsel=r.value;sumKey="";render()});
+["practice","teleop"].forEach(k=>$("t-"+k).onclick=()=>{["practice","teleop"].forEach(o=>{$("t-"+o).classList.toggle("on",o===k);$("pane-"+o).hidden=o!==k})});
 $("stop").onclick=async()=>{await post("/api/stop");poll()};
 $("viewer").onclick=async()=>{const{ok,j}=await post("/api/view");msg(ok?"MuJoCo の画面を開いた（別窓。閉じると止まる）":j.message||j.error,!ok)};
 
@@ -149,7 +177,31 @@ function renderPicker(){const e=S.eval;if(!e){if(seed===null)seed=5001;$("picker
  $("picker").innerHTML=e.seeds.map(s=>{const x=res[s];return`<button class="dot ${x.final_m<=EPS?"":"bad"} ${s===seed?"sel":""}" data-s="${s}" title="目標 ${s}: 学習した AI は ${(x.final_m*100).toFixed(1)} cm"></button>`}).join("")+
   '<span class="legend"><i style="background:var(--ok)"></i>AI が届いた<i style="background:var(--ng)"></i>届かなかった（押すと再生）</span>';
  document.querySelectorAll(".dot").forEach(b=>b.onclick=()=>{seed=parseInt(b.dataset.s,10);renderPicker();playMain();playCk()})}
-function render(){const d=S.done;STEPS.forEach(s=>{const b=$("b-"+s.id),run=S.running===s.id;b.textContent=run?"実行中":d[s.id]?"済":"未実行";b.className="badge "+(run?"run":d[s.id]?"done":"");$("r-"+s.id).disabled=!!S.running});
+const JN=["肩ピッチ","肩ロール","肩ヨー","肘","手首ロール","手首ピッチ","手首ヨー"],JC=["#2456d6","#c0392b","#1f8a4c","#b7791f","#8e44ad","#16a2b8","#7f8c8d"];
+function pill(id,ok,t){const e=$(id);e.textContent=t;e.className="pill "+(ok?"ok":"")}
+function dsChart(){const e=DS&&DS.plot[epSel];if(!e)return;const c=$("dchart"),g=c.getContext("2d"),W=c.width,H=c.height,m=40,css=getComputedStyle(document.body),ink=css.getPropertyValue("--ink");
+ const all=e.state.concat(e.action).flat(),lo=Math.min(...all),hi=Math.max(...all),N=e.state[0].length,X=i=>m+(W-m-10)*i/Math.max(N-1,1),Y=v=>H-24-(H-40)*(v-lo)/Math.max(hi-lo,.05);
+ g.clearRect(0,0,W,H);g.font="15px sans-serif";g.fillStyle=ink;g.strokeStyle=ink;g.globalAlpha=.4;g.beginPath();g.moveTo(m,6);g.lineTo(m,H-20);g.lineTo(W-6,H-20);g.stroke();g.globalAlpha=1;
+ g.fillText(hi.toFixed(2)+" rad",2,16);g.fillText(lo.toFixed(2),2,H-24);g.fillText("0 → "+(N*DS.plot_every/DS.fps).toFixed(1)+" 秒",W-110,H-4);
+ e.state.forEach((row,j)=>{g.strokeStyle=JC[j];g.lineWidth=2.5;g.setLineDash([]);g.beginPath();row.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke();
+  g.lineWidth=1.5;g.setLineDash([5,5]);g.beginPath();e.action[j].forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke()});g.setLineDash([]);g.lineWidth=1}
+function renderSum(){const el=$("dsum");if(!S.datasets[dsel]){el.innerHTML="データを作る（または取り込む）と、ここに中身が出る。";DS=null;return}
+ if(!DS){el.textContent="読み込み中…";return}const d=DS,len=d.lengths,mean=(len.reduce((a,b)=>a+b,0)/len.length/d.fps).toFixed(1);
+ el.innerHTML=`<div class="stats"><div><b>${d.episodes}</b> 本のお手本</div><div><b>${d.frames}</b> フレーム（${d.fps} Hz、1 本あたり約 ${mean} 秒）</div><div>目標の範囲 ${["x","y","z"].map((n,i)=>`${n} ${d.target_min[i].toFixed(2)}〜${d.target_max[i].toFixed(2)}`).join(" / ")} [m]</div></div>`+
+  (d.warnings.length?d.warnings.map(w=>`<div class="warn">注意: ${w}</div>`).join(""):'<div class="note ok">形・単位の簡単な検査は通った（警告なし）。</div>')+
+  `<div class="row" style="margin-top:8px"><label class="note">お手本を 1 本選ぶ <select id="epsel">${d.plot.map((p,i)=>`<option value="${i}" ${i===epSel?"selected":""}>#${p.episode}（目標 ${p.target.map(v=>v.toFixed(2)).join(", ")}）</option>`).join("")}</select></label></div>
+  <canvas id="dchart" width="1000" height="250"></canvas><div class="legend">${JN.map((n,i)=>`<i style="background:${JC[i]}"></i>${n}`).join(" ")}　<span class="note">実線 = いまの関節角（state）、点線 = 次の指令（action）。先頭 ${d.plot.length} 本まで表示</span></div>`;
+ $("epsel").onchange=e=>{epSel=parseInt(e.target.value,10);dsChart()};dsChart()}
+async function loadSum(){if(!S.datasets[dsel])return;const k=dsel;const r=await fetch("/api/dataset?name="+k);if(k!==dsel)return;
+ if(r.ok){DS=await r.json();epSel=0}else{DS=null;$("dsum").innerHTML='<div class="warn">データを読めなかった: '+(await r.json().then(j=>j.error||j.message,()=>""))+"</div>";return}renderSum()}
+function renderFlow(){const d=S.datasets,r=!!S.running,tr=S.trained_on;
+ pill("p-fetch",S.done.fetch,S.done.fetch?"取得済み":"未取得");$("r-fetch").disabled=r||S.done.fetch;
+ pill("p-practice",d.practice,d.practice?"あり":"なし");pill("p-teleop2",d.teleop,d.teleop?"あり":"なし");pill("p-teleop",d.teleop,d.teleop?"取り込み済み":"未取り込み");pill("p-sample",S.sample_npz,S.sample_npz?"data/sample_npz にある":"なし");
+ ["r-gen","r-sample","r-import"].forEach(i=>$(i).disabled=r||!S.done.fetch&&i!=="r-import");$("r-train").disabled=r||!d[dsel];$("r-eval").disabled=r||!S.done.train;
+ $("trainnote").textContent=tr?`いまの学習済みの重みは「${tr==="teleop"?"取り込んだ NPZ":"練習用"}」で学習したもの。`:"CPU で約 3 分。下の「学習のようす」に曲線が出る。";
+ const t=tr==="teleop";$("h-demo").textContent=t?"参考（計算した動き）":"お手本";$("w-demo").textContent=t?"取り込んだデータではなく、同じ目標を計算（IK）で解いた動き。比べるための参考。":"計算で作った、正解の動き。AI はこれだけを見て学ぶ。";
+ const key=dsel+JSON.stringify(d)+(wasRunning&&!r?"x"+Date.now():"");if(d[dsel]&&(key!==sumKey)){sumKey=key;DS=null;renderSum();loadSum()}else if(!d[dsel]){sumKey=key;renderSum()}wasRunning=r}
+function render(){const d=S.done;renderFlow();
  $("stop").disabled=!S.running;$("viewer").disabled=!d.train||S.viewer;
  const lg=$("log"),end=lg.scrollTop+lg.clientHeight>=lg.scrollHeight-8;if(S.log.length){lg.textContent=S.log.join("\n");if(end)lg.scrollTop=lg.scrollHeight}
  renderSetup();lossChart();renderResult();const sig=JSON.stringify([d,S.eval&&S.eval.seeds]);if(!$("picker").children.length||sig!==lastGen)renderPicker();

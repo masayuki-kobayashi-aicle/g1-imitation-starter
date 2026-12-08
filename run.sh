@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # G1 右腕の到達を模倣学習（ACT）で: 環境づくり → モデル取得 → デモ生成 → 学習 → sim 評価 → sim/実機 を 1 コマンドずつ。
-# 使い方: ./run.sh {setup|fetch|gen|train|eval|sim|real|import|gui|view} [引数]
+# 使い方: ./run.sh {setup|fetch|gen|sample|import|train|eval|sim|real|gui|view} [引数]
 set -euo pipefail
 cd "$(dirname "$0")"
 export PYTHONPATH="$PWD"
@@ -13,6 +13,7 @@ case "$cmd" in
           .venv/bin/pip install -q -r requirements.txt && echo "ok: .venv" ;;
   fetch)  $PY scripts/fetch_model.py ;;
   gen)    $PY scripts/gen_demos.py "$@" ;;                          # 例: ./run.sh gen --episodes 200
+  sample) $PY scripts/make_sample_npz.py "$@" ;;                  # 取り込み練習用の NPZ を data/sample_npz に作る
   import) $PY scripts/import_teleop.py "$@" ;;                      # 例: ./run.sh import my_npz_dir
   train)  $PY scripts/train.py "$@" ;;                              # 例: ./run.sh train --steps 3000
   eval)   $PY scripts/evaluate.py "$@" ;;

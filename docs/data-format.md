@@ -15,6 +15,8 @@ fps は 50。1 エピソード = 1 回の到達。`use_videos=False`（画像は
 2. `./run.sh import <npz のフォルダ> --root data/teleop` で LeRobotDataset にする。形が違う・nan が入っているファイルがあれば、何も書かずに止まる。
 3. `./run.sh train --data data/teleop` で学習する。
 
+画面（`./run.sh gui`）からも同じことができる。見本の NPZ は `./run.sh sample`。取り込むと、本数・関節の軌跡と、単位の取り違えなどの警告が出る。
+
 ## Unitree のテレオペのデータ（avp_teleoperate の JSON）から
 - JSON → LeRobotDataset の変換は、Unitree の [unitree_IL_lerobot](https://github.com/unitreerobotics/unitree_IL_lerobot) が用意している（このリポジトリには入れていない。ライセンス表記が自動判別できなかったため）。
 - 変換後のデータは、腕 14 関節と手を含む。右腕の 7 関節の列を取り出して `state` と `action` にする。**列の並びは、そのリポジトリの `ROBOT_CONFIGS`（ロボットの種類ごとの設定）で確かめる。** このリポジトリでは確認していない。
