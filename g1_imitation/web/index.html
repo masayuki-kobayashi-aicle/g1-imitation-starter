@@ -49,15 +49,15 @@ input[type=text]{width:320px;max-width:100%}.pill{font-size:12.5px;padding:1px 9
 
 <div class="step"><h3><span class="n">1</span>データを用意して、中身を確かめる</h3>
  <div class="row note" style="margin:4px 0">G1 のモデル（sim に必要）: <span class="pill" id="p-fetch">未取得</span><button class="ghost" id="r-fetch">取得する</button></div>
- <div class="tabs"><button class="tab on" id="t-practice">練習用に作る</button><button class="tab" id="t-teleop">自分の NPZ を取り込む</button></div>
- <div id="pane-practice" class="row"><label class="note">本数 <input type="number" id="n-gen" value="200" min="10" max="1000"></label><button id="r-gen">お手本を作る</button><span class="note">計算（IK）で自動生成。約 2 分</span></div>
+ <div class="tabs"><button class="tab on" id="t-practice">計算で自動生成</button><button class="tab" id="t-teleop">自分のテレオペを取り込む</button></div>
+ <div id="pane-practice" class="row"><label class="note">本数 <input type="number" id="n-gen" value="200" min="10" max="1000"></label><button id="r-gen">自動生成する</button><span class="note">人は操作しない。プログラムが「手先を目標へ届ける動き」を計算（IK）して、お手本の代わりに記録する。本物のテレオペのデータが無いときの代用。約 2 分</span></div>
  <div id="pane-teleop" hidden>
   <div class="row"><label class="note">NPZ のフォルダ <input type="text" id="src" value="data/sample_npz"></label><button id="r-import">取り込む</button><span class="pill" id="p-teleop"></span></div>
   <div class="row note" style="margin-top:6px">NPZ が手元になければ、見本を作れる: <label>本数 <input type="number" id="n-sample" value="20" min="5" max="200"></label><button class="ghost" id="r-sample">サンプルの NPZ を作る</button><span class="pill" id="p-sample"></span></div>
  </div>
  <div class="row" style="margin-top:12px"><b style="font-size:14px">学習に使うデータ:</b>
-  <label><input type="radio" name="dsel" value="practice" checked> 練習用 <span class="pill" id="p-practice"></span></label>
-  <label><input type="radio" name="dsel" value="teleop"> 取り込んだ NPZ <span class="pill" id="p-teleop2"></span></label></div>
+  <label><input type="radio" name="dsel" value="practice" checked> 自動生成 <span class="pill" id="p-practice"></span></label>
+  <label><input type="radio" name="dsel" value="teleop"> 自分のテレオペ（NPZ） <span class="pill" id="p-teleop2"></span></label></div>
  <div id="dsum" class="note">データを作る（または取り込む）と、ここに中身が出る。</div>
 </div>
 
@@ -98,7 +98,7 @@ input[type=text]{width:320px;max-width:100%}.pill{font-size:12.5px;padding:1px 9
 
 <details><summary>用語・そのほか</summary>
 <dl>
-<dt>お手本（デモ）</dt><dd>「この目標なら、各瞬間に関節をこう動かす」という正解の記録。本物は人がロボットを操作して取る（テレオペ）。ここでは練習用に、計算（IK）で自動生成している。</dd>
+<dt>お手本（デモ）</dt><dd>「この目標なら、各瞬間に関節をこう動かす」という正解の記録。本物は人がロボットを操作して取る（テレオペ）。ここでは、本物が無くても試せるよう、計算（IK）で自動生成している（人は操作しない）。</dd>
 <dt>ACT</dt><dd>お手本を真似るニューラルネット。次の 1 手ではなく、先の 10 手（0.2 秒分）をまとめて出す。</dd>
 <dt>IK</dt><dd>手先をこの位置に置くには、各関節を何度にすればよいか、を計算する方法。</dd>
 <dt>損失</dt><dd>AI の出した動きと、お手本の差。小さいほど似ている。</dd>
@@ -109,14 +109,14 @@ input[type=text]{width:320px;max-width:100%}.pill{font-size:12.5px;padding:1px 9
 
 <script>
 const $=id=>document.getElementById(id),KINDS=["demo","ACT","random"],EPS=0.03,FRAME_MS=50;
-const NAME={fetch:"モデル取得",gen:"お手本づくり",sample:"サンプル NPZ づくり",import:"取り込み",train:"学習",eval:"採点",all:"準備"};
+const NAME={fetch:"モデル取得",gen:"お手本の自動生成",sample:"サンプル NPZ づくり",import:"取り込み",train:"学習",eval:"採点",all:"準備"};
 let S=null,seed=null,timer=null,busy=false,lastGen="",dsel="practice",sumKey="",wasRunning=null,DS=null,epSel=0;
 async function post(path,body){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});let j={};try{j=await r.json()}catch(e){}return{ok:r.ok,j}}
 const msg=(t,bad)=>{$("msg").textContent=t;$("msg").className="msg "+(bad?"ng":"")};
 const num=id=>parseInt($(id).value,10);
 async function run(body){const{ok,j}=await post("/api/run",body);msg(ok?"":j.message||j.error,!ok);poll()}
 $("r-fetch").onclick=()=>run({step:"fetch"});
-$("r-gen").onclick=()=>{if(S.datasets.practice&&!confirm("練習用のお手本を作り直す。いまのものは消える（学習済みの重みは残る）。続けるか"))return;run({step:"gen",n:num("n-gen")})};
+$("r-gen").onclick=()=>{if(S.datasets.practice&&!confirm("自動生成したお手本を作り直す。いまのものは消える（学習済みの重みは残る）。続けるか"))return;run({step:"gen",n:num("n-gen")})};
 $("r-sample").onclick=()=>run({step:"sample",n:num("n-sample")});
 $("r-import").onclick=()=>{if(S.datasets.teleop&&!confirm("取り込み済みのデータを、このフォルダの内容で置き換える。続けるか"))return;run({step:"import",src:$("src").value,replace:!!S.datasets.teleop})};
 $("r-train").onclick=()=>run({step:"train",n:num("n-train"),data:dsel});
@@ -198,7 +198,7 @@ function renderFlow(){const d=S.datasets,r=!!S.running,tr=S.trained_on;
  pill("p-fetch",S.done.fetch,S.done.fetch?"取得済み":"未取得");$("r-fetch").disabled=r||S.done.fetch;
  pill("p-practice",d.practice,d.practice?"あり":"なし");pill("p-teleop2",d.teleop,d.teleop?"あり":"なし");pill("p-teleop",d.teleop,d.teleop?"取り込み済み":"未取り込み");pill("p-sample",S.sample_npz,S.sample_npz?"data/sample_npz にある":"なし");
  ["r-gen","r-sample","r-import"].forEach(i=>$(i).disabled=r||!S.done.fetch&&i!=="r-import");$("r-train").disabled=r||!d[dsel];$("r-eval").disabled=r||!S.done.train;
- $("trainnote").textContent=tr?`いまの学習済みの重みは「${tr==="teleop"?"取り込んだ NPZ":"練習用"}」で学習したもの。`:"CPU で約 3 分。下の「学習のようす」に曲線が出る。";
+ $("trainnote").textContent=tr?`いまの学習済みの重みは「${tr==="teleop"?"自分のテレオペ（NPZ）":"自動生成したお手本"}」で学習したもの。`:"CPU で約 3 分。下の「学習のようす」に曲線が出る。";
  const t=tr==="teleop";$("h-demo").textContent=t?"参考（計算した動き）":"お手本";$("w-demo").textContent=t?"取り込んだデータではなく、同じ目標を計算（IK）で解いた動き。比べるための参考。":"計算で作った、正解の動き。AI はこれだけを見て学ぶ。";
  const key=dsel+JSON.stringify(d)+(wasRunning&&!r?"x"+Date.now():"");if(d[dsel]&&(key!==sumKey)){sumKey=key;DS=null;renderSum();loadSum()}else if(!d[dsel]){sumKey=key;renderSum()}wasRunning=r}
 function render(){const d=S.done;renderFlow();
