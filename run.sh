@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # G1 右腕の到達を模倣学習（ACT）で: 環境づくり → モデル取得 → デモ生成 → 学習 → sim 評価 → sim/実機 を 1 コマンドずつ。
-# 使い方: ./run.sh {setup|fetch|gen|train|eval|sim|real|import} [引数]
+# 使い方: ./run.sh {setup|fetch|gen|train|eval|sim|real|import|gui|view} [引数]
 set -euo pipefail
 cd "$(dirname "$0")"
 export PYTHONPATH="$PWD"
@@ -16,6 +16,9 @@ case "$cmd" in
   import) $PY scripts/import_teleop.py "$@" ;;                      # 例: ./run.sh import my_npz_dir
   train)  $PY scripts/train.py "$@" ;;                              # 例: ./run.sh train --steps 3000
   eval)   $PY scripts/evaluate.py "$@" ;;
+  gui)    $PY scripts/gui.py "$@" ;;                                # ブラウザで操作・結果・動きを見る（http://127.0.0.1:8765）
+  view)   VPY="$PY"; [ "$(uname)" = Darwin ] && [ -x .venv/bin/mjpython ] && VPY=".venv/bin/mjpython"   # macOS の MuJoCo の画面は mjpython が要る
+          $VPY scripts/view.py "$@" ;;                              # MuJoCo の画面で ACT の動きを見る
   sim)    $PY scripts/deploy.py --target $TARGET "$@" ;;            # 実機と同じ制御ループを sim で通す
   real)   [ $# -ge 1 ] || { echo "使い方: ./run.sh real <ネットワークインターフェース名>（docs/deploy.md を先に読む。未検証）"; exit 2; }
           iface="$1"; shift; $PY scripts/deploy.py --target $TARGET --robot "$iface" "$@" ;;

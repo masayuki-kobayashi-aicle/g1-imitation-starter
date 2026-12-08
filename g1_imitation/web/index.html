@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G1 模倣学習ツール</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--sub:#5b6676;--line:#dfe3ea;--ok:#1f8a4c;--ng:#c0392b;--acc:#2456d6}
+@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d222a;--ink:#e8ecf2;--sub:#9aa5b5;--line:#2c333e;--ok:#4cc27f;--ng:#ff7b6b;--acc:#7aa2ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,"Hiragino Sans",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 64px}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 10px}
+.lead{color:var(--sub);margin:0}.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:800px){.flow{grid-template-columns:1fr 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.card h3{margin:0 0 6px;font-size:15px}.io{font-size:13px;color:var(--sub);margin:0 0 8px}.io b{color:var(--ink)}
+.badge{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--sub);float:right}
+.badge.done{color:var(--ok);border-color:var(--ok)}.badge.run{color:var(--acc);border-color:var(--acc)}
+button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}button:disabled{opacity:.4;cursor:not-allowed}
+input,select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input[type=number]{width:84px}label{font-size:13px;color:var(--sub)}
+pre{background:#0f1319;color:#d7dde8;padding:10px;border-radius:8px;height:170px;overflow:auto;margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+th,td{padding:7px 12px;text-align:left;border-bottom:1px solid var(--line)}th{color:var(--sub);font-weight:600;font-size:13px}
+.ok{color:var(--ok)}.ng{color:var(--ng)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.view{display:grid;grid-template-columns:480px 1fr;gap:14px}@media(max-width:1000px){.view{grid-template-columns:1fr}}
+#img{width:100%;max-width:480px;aspect-ratio:4/3;background:#0f1319;border-radius:8px;display:block}
+canvas{width:100%;height:200px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.note{font-size:13px;color:var(--sub)}.msg{min-height:22px;font-size:13px}
+</style></head><body><main>
+<h1>G1 模倣学習ツール</h1>
+<p class="lead">お手本の動きをロボットの腕に見せて、真似できるようにする（模倣学習）。ここでは腕の先を赤い点（目標）へ近づける動きを教える。パソコンの中の sim だけで動き、実機は使わない。</p>
+
+<h2>1. 順に実行する</h2>
+<div class="flow" id="flow"></div>
+<p class="msg" id="msg"></p>
+<div class="row" style="margin-bottom:6px"><b style="font-size:13px">実行ログ</b><button class="ghost" id="stop" disabled>止める</button></div>
+<pre id="log">（まだ何も実行していない）</pre>
+
+<h2>2. 結果（数で判定）</h2>
+<div id="result" class="note">評価（eval）をすると、ここに表が出る。</div>
+
+<h2>3. 動きを見る</h2>
+<div class="row" style="margin-bottom:10px">
+  <label>方策 <select id="kind"><option value="ACT">ACT（学習したもの）</option><option value="random">ランダム（比較用）</option></select></label>
+  <label>目標 <select id="seed"></select></label>
+  <button id="play">再生</button>
+  <button class="ghost" id="viewer">MuJoCo の画面を開く（動き続ける）</button>
+</div>
+<div class="view"><div><img id="img" alt="G1 の sim の画面"><p class="note" id="verdict">学習（train）のあとで、再生できる。</p></div>
+<div><canvas id="chart" width="900" height="400"></canvas><p class="note">横軸: 時間（50 ステップ = 1 秒）。縦軸: 手先と目標の距離。点線は成功の線（3 cm）。右下がりで点線の下に入れば届いている。</p></div></div>
+<p class="note">目標は、学習に使っていない 30 個（評価と同じ）。お手本が届かない目標は含まない（README の限界）。実機は、この画面からは動かさない（<code>./run.sh real</code>）。</p>
+
+<script>
+const STEPS=[
+ {id:"fetch",t:"① モデル取得",i:"なし",p:"公式の G1 のモデル（約 54 MB）を取る",o:"models/"},
+ {id:"gen",t:"② お手本づくり",i:"G1 のモデル",p:"計算（IK）で「目標へ手を伸ばす動き」を作る。届かない・ぶつかる動きは捨てる",o:"お手本データ",n:{label:"本数",v:200,min:10,max:1000}},
+ {id:"train",t:"③ 学習",i:"お手本データ",p:"ACT がお手本を真似るよう調整する（CPU で約 3 分）",o:"runs/act（学習済み）",n:{label:"ステップ",v:3000,min:100,max:20000}},
+ {id:"eval",t:"④ 採点",i:"学習済み ACT",p:"sim で 30 個の目標に動かし、届いたか数える。ランダムと比べる",o:"結果の表"}];
+const $=id=>document.getElementById(id);let S=null,busy=false;
+$("flow").innerHTML=STEPS.map(s=>`<div class="card"><span class="badge" id="b-${s.id}">未実行</span><h3>${s.t}</h3>
+<p class="io"><b>入力</b> ${s.i}<br><b>処理</b> ${s.p}<br><b>出力</b> ${s.o}</p>
+<div class="row">${s.n?`<label>${s.n.label} <input type="number" id="n-${s.id}" value="${s.n.v}" min="${s.n.min}" max="${s.n.max}"></label>`:""}<button id="r-${s.id}">実行</button></div>
+${s.id==="gen"?'<p class="note" id="gen-note"></p>':""}</div>`).join("");
+async function post(path,body){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
+ let j={};try{j=await r.json()}catch(e){}return {ok:r.ok,j}}
+function msg(t,bad){$("msg").textContent=t;$("msg").className="msg "+(bad?"ng":"")}
+STEPS.forEach(s=>{$("r-"+s.id).onclick=async()=>{
+ if(s.id==="gen"&&S.done.gen&&!confirm("お手本を作り直す。いまのお手本は消える（学習済みの重みは残る）。続けるか"))return;
+ const body={step:s.id};if(s.n)body.n=parseInt($("n-"+s.id).value,10);
+ const {ok,j}=await post("/api/run",body);msg(ok?"":j.message||j.error,!ok);poll()}});
+$("stop").onclick=async()=>{await post("/api/stop");poll()};
+$("viewer").onclick=async()=>{const {ok,j}=await post("/api/view");msg(ok?"MuJoCo の画面を開いた（別の窓。閉じると止まる）":j.message||j.error,!ok)};
+function render(){
+ STEPS.forEach(s=>{const b=$("b-"+s.id),run=S.running===s.id;b.textContent=run?"実行中":S.done[s.id]?"済":"未実行";b.className="badge "+(run?"run":S.done[s.id]?"done":"");
+  $("r-"+s.id).disabled=!!S.running});
+ $("stop").disabled=!S.running;$("gen-note").textContent=S.episodes?`いまのお手本: ${S.episodes} 本`:"";
+ const lg=$("log"),atEnd=lg.scrollTop+lg.clientHeight>=lg.scrollHeight-8;if(S.log.length){lg.textContent=S.log.join("\n");if(atEnd)lg.scrollTop=lg.scrollHeight}
+ $("play").disabled=busy||!(S.done.fetch&&S.done.train);$("viewer").disabled=!S.done.train||S.viewer;
+ if(S.eval)showEval(S.eval)}
+const CRIT=[["成功（最後に手先が目標の 3 cm 以内）",r=>`${r.success}/${r.episodes}`,"24 以上"],["最終位置誤差の中央値",r=>(r.median_err_m*100).toFixed(1)+" cm","4 cm 以下"],["腕が体・机に食い込んだ回数",r=>r.collision_episodes,"3 以下"]];
+function showEval(e){const [a,r]=e.rows;const checks=Object.entries(e.checks);
+ $("result").innerHTML=`<table><tr><th>項目</th><th>ACT</th><th>ランダム</th><th>基準</th></tr>${CRIT.map(c=>`<tr><td>${c[0]}</td><td><b>${c[1](a)}</b></td><td>${c[1](r)}</td><td>${c[2]}</td></tr>`).join("")}</table>
+ <p>${checks.map(([k,v])=>`<span class="${v?"ok":"ng"}">${v?"達成":"未達"}</span> ${k}`).join("<br>")}</p>
+ <p class="note">基準は結果を見る前に決めた値（docs/criteria.md）。評価の目標 ${e.seeds.length} 個、お手本が届いたのは ${e.ik_scanned} 個中 ${e.seeds.length} 個。</p>`;
+ const sel=$("seed");if(!sel.options.length)e.seeds.forEach(s=>sel.add(new Option(s,s)))}
+async function poll(){try{S=await (await fetch("/api/status")).json();render()}catch(e){msg("画面とサーバがつながらない。./run.sh gui を起動し直す",true)}}
+let timer=null;
+$("play").onclick=async()=>{if(!$("seed").value){msg("先に採点（eval）をする。目標の一覧がそこで決まる",true);return}
+ busy=true;$("play").disabled=true;$("verdict").textContent="sim を動かして描画中…（初回は数十秒）";
+ const {ok,j}=await post("/api/play",{kind:$("kind").value,seed:parseInt($("seed").value,10)});busy=false;render();
+ if(!ok){$("verdict").textContent=j.message||j.error;return}animate(j)};
+function animate(r){clearInterval(timer);let t=0;const eps=0.03;
+ timer=setInterval(()=>{$("img").src="data:image/jpeg;base64,"+r.frames[t];chart(r.dists,t,eps);t++;
+  if(t>=r.frames.length){clearInterval(timer);const cm=(r.final*100).toFixed(1);
+   $("verdict").innerHTML=(r.success?`<b class="ok">届いた</b>`:`<b class="ng">届かなかった</b>`)+`（最終 ${cm} cm、${r.collided?"体・机にぶつかった":"ぶつからなかった"}）`}},20)}
+function chart(d,upto,eps){const c=$("chart"),g=c.getContext("2d"),W=c.width,H=c.height,m=34,mx=Math.max(...d,eps*1.5);
+ const css=getComputedStyle(document.body),ink=css.getPropertyValue("--ink"),acc=css.getPropertyValue("--acc"),ok=css.getPropertyValue("--ok");
+ g.clearRect(0,0,W,H);g.font="18px sans-serif";g.fillStyle=ink;g.strokeStyle=ink;g.globalAlpha=.5;g.beginPath();g.moveTo(m,6);g.lineTo(m,H-m);g.lineTo(W-6,H-m);g.stroke();g.globalAlpha=1;
+ const X=i=>m+(W-m-10)*i/(d.length-1),Y=v=>H-m-(H-m-12)*v/mx;
+ g.fillText((mx*100).toFixed(0)+" cm",4,18);g.fillText("0",16,H-m);g.setLineDash([8,6]);g.strokeStyle=ok;g.beginPath();g.moveTo(m,Y(eps));g.lineTo(W-6,Y(eps));g.stroke();g.setLineDash([]);
+ g.strokeStyle=acc;g.lineWidth=3;g.beginPath();for(let i=0;i<=upto;i++){i?g.lineTo(X(i),Y(d[i])):g.moveTo(X(i),Y(d[i]))}g.stroke();g.lineWidth=1}
+poll();setInterval(poll,1000);
+</script></main></body></html>

@@ -2,5 +2,6 @@ lerobot[dataset]==0.7.0
 mujoco>=3.3
 huggingface_hub
 numpy
+pillow
 # 実機（./run.sh real）にだけ必要。公式の README に従って入れる:
 # https://github.com/unitreerobotics/unitree_sdk2_python

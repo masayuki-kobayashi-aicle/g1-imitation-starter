@@ -15,7 +15,7 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 | 順 | 時間 | やること | コマンド |
 |---|---|---|---|
 | 1 | 3 分 | このページと下の用語を読む | — |
-| 2 | 5 分 | 動かす。お手本づくりから採点まで通す | `./run.sh setup` → `fetch` → `gen` → `train` → `eval`（合計約 7 分。待ち時間に 3 を読む） |
+| 2 | 5 分 | 動かす。`./run.sh setup` のあと `./run.sh gui` で画面を開き、①〜④のボタンを順に押す（コマンドで通してもよい: `fetch` → `gen` → `train` → `eval`） | 合計約 7 分。待ち時間に 3 を読む |
 | 3 | 2 分 | 結果の表を読む（下の「結果」）。「ランダムより良いか」「基準に届いたか」を見る | — |
 
 **用語**
@@ -42,6 +42,8 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 ./run.sh gen     # sim で IK のデモ 200 エピソードを作る（約 2 分）→ data/g1-reach-demos
 ./run.sh train   # ACT を学習（CPU で約 3 分）→ runs/act
 ./run.sh eval    # sim で数値評価。ランダムと並べる
+./run.sh gui     # ブラウザの画面。ボタンで実行し、結果の表と G1 の動きを見る（http://127.0.0.1:8765）
+./run.sh view    # MuJoCo の画面で、学習した ACT が G1 の腕を動かすのを見る
 ./run.sh sim     # 実機と同じ制御ループを sim で通す（TARGET="x y z" で目標を変える）
 ./run.sh import <npz のフォルダ>   # 自分のテレオペのデータを取り込む（docs/data-format.md）
 ./run.sh real <iface>              # 実機。画面に「未検証」を出し、人が yes と入力するまで何も送らない
@@ -61,6 +63,7 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 クリーン clone（Python 3.12、2026-12-07）で setup から通し直し、同じ数値になった（コミット ce1ab4a、ローカルの clone。GitHub 経由ではない）。数値は環境（依存のバージョン、学習のシード）で揺れる。**学習と評価は、それぞれ 1 回ずつしか回していない。**
 
 ## 限界（正直に）
+- **gui は自分のパソコンの中だけで動く**（127.0.0.1 にしか待ち受けない）。画面から実行できるのは fetch / gen / train / eval だけで、実機は動かさない。`./run.sh view` の MuJoCo の画面は、macOS では `mjpython` で起動する（run.sh が選ぶ）。Linux・Windows では試していない。
 - **実機で動かしたことは無い。** デプロイのコードは、姉妹リポジトリの（実機で確認済みの作りに合わせた）ものをコピーして方策だけ替えたが、ACT で動かしたのは sim だけ。目標位置を得る知覚も無い。
 - **お手本は人のテレオペではなく、スクリプトの IK。** 動きが一通りしかなく、人のデータにある揺らぎ・ばらつきは入っていない。ACT の「お手本を真似る」力は見られるが、人のデータでの強さは確かめていない。
 - **評価の目標は、IK のお手本が届く目標だけ**（47 個中 30 個）。お手本が届かない目標（約 1/3）は評価していない。
@@ -70,13 +73,15 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 
 ## 構成
 ```
-run.sh                  入口（setup / fetch / gen / train / eval / sim / import / real）
+run.sh                  入口（setup / fetch / gen / train / eval / sim / import / real / gui / view）
 g1_imitation/env.py     環境（姉妹リポジトリのコピー + 絶対角度で動かす step_abs）
 g1_imitation/demo.py    IK のデモ（減衰最小二乗）
 g1_imitation/data.py    LeRobotDataset の作成
 g1_imitation/policy.py  ACT の組み立て・読み込み・推論
+g1_imitation/rollout.py  1 エピソードを sim で動かす共通の関数（gui と view が使う）
+g1_imitation/web/       gui の画面（index.html 1 枚）
 g1_imitation/deploy.py  制御ループ（SimBackend / UnitreeBackend）と安全
-scripts/                fetch_model / gen_demos / import_teleop / train / evaluate / deploy
+scripts/                fetch_model / gen_demos / import_teleop / train / evaluate / deploy / gui / view
 docs/criteria.md        合格の基準（結果を見る前に決めた）
 docs/data-format.md     データの形式と、自分のデータの入れ方
 docs/pitfalls.md        つまずきやすい所
