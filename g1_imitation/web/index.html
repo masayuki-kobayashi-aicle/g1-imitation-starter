@@ -59,9 +59,9 @@ table.fmt{border-collapse:collapse;font-size:13.5px;margin:8px 0;width:100%}tabl
 
 <h2>保存するデータの形（お手本 1 本 = NPZ 1 ファイル）</h2>
 <table class="fmt"><tr><th>キー</th><th>形</th><th>中身</th></tr>
-<tr><td><code>state</code></td><td>(T, 7)</td><td>右腕 7 関節の、いまの角度 [rad]。T = フレーム数（50 Hz）</td></tr>
+<tr><td><code>state</code></td><td>(T, 7) または (T, 8)</td><td>右腕 7 関節の、いまの角度 [rad]。T = フレーム数（50 Hz）。グリッパーがあれば 8 列目にその現在値（<b>0 が閉</b>）</td></tr>
 <tr><td><code>env_state</code></td><td>(T, 3)</td><td>目標の位置 x, y, z [m]（このリポジトリでは、画像の代わり）</td></tr>
-<tr><td><code>action</code></td><td>(T, 7)</td><td>次に出す指令＝関節の目標角度 [rad]。<b>絶対値</b>（増分ではない）</td></tr></table>
+<tr><td><code>action</code></td><td>(T, 7) または (T, 8)</td><td>次に出す指令＝関節の目標角度 [rad]。<b>絶対値</b>（増分ではない）。グリッパーがあれば 8 列目にその指令（<b>0 が閉</b>。開く側の上限は機種の仕様で確かめる）。state と同じ列数</td></tr></table>
 <div id="headrows" class="note">データを作る（または取り込む）と、実際の先頭 3 行がここに出る。見本の NPZ は「サンプルの NPZ を作る」（下）。</div>
 
 <div class="banner" id="setup" hidden></div>
@@ -75,7 +75,7 @@ table.fmt{border-collapse:collapse;font-size:13.5px;margin:8px 0;width:100%}tabl
  <div id="pane-practice" class="row"><label class="note">本数 <input type="number" id="n-gen" value="200" min="10" max="1000"></label><button id="r-gen">自動生成する</button><span class="note">人は操作しない。プログラムが「手先を目標へ届ける動き」を計算（IK）して、お手本の代わりに記録する。本物のテレオペのデータが無いときの代用。約 2 分</span></div>
  <div id="pane-teleop" hidden>
   <div class="row"><label class="note">NPZ のフォルダ <input type="text" id="src" value="data/sample_npz"></label><button id="r-import">取り込む</button><span class="pill" id="p-teleop"></span></div>
-  <div class="row note" style="margin-top:6px">NPZ が手元になければ、見本を作れる: <label>本数 <input type="number" id="n-sample" value="20" min="5" max="200"></label><button class="ghost" id="r-sample">サンプルの NPZ を作る</button><span class="pill" id="p-sample"></span></div>
+  <div class="row note" style="margin-top:6px">NPZ が手元になければ、見本を作れる: <label>本数 <input type="number" id="n-sample" value="20" min="5" max="200"></label><label><input type="checkbox" id="g-sample"> グリッパー列も付ける（ダミー値）</label><button class="ghost" id="r-sample">サンプルの NPZ を作る</button><span class="pill" id="p-sample"></span></div>
  </div>
  <div class="row" style="margin-top:12px"><b style="font-size:14px">学習に使うデータ:</b>
   <label><input type="radio" name="dsel" value="practice" checked> 自動生成 <span class="pill" id="p-practice"></span></label>
@@ -139,7 +139,7 @@ const num=id=>parseInt($(id).value,10);
 async function run(body){const{ok,j}=await post("/api/run",body);msg(ok?"":j.message||j.error,!ok);poll()}
 $("r-fetch").onclick=()=>run({step:"fetch"});
 $("r-gen").onclick=()=>{if(S.datasets.practice&&!confirm("自動生成したお手本を作り直す。いまのものは消える（学習済みの重みは残る）。続けるか"))return;run({step:"gen",n:num("n-gen")})};
-$("r-sample").onclick=()=>run({step:"sample",n:num("n-sample")});
+$("r-sample").onclick=()=>run({step:"sample",n:num("n-sample"),gripper:$("g-sample").checked});
 $("r-import").onclick=()=>{if(S.datasets.teleop&&!confirm("取り込み済みのデータを、このフォルダの内容で置き換える。続けるか"))return;run({step:"import",src:$("src").value,replace:!!S.datasets.teleop})};
 $("r-train").onclick=()=>run({step:"train",n:num("n-train"),data:dsel});
 $("r-eval").onclick=()=>run({step:"eval"});
@@ -199,7 +199,7 @@ function renderPicker(){const e=S.eval;if(!e){if(seed===null)seed=5001;$("picker
  $("picker").innerHTML=e.seeds.map(s=>{const x=res[s];return`<button class="dot ${x.final_m<=EPS?"":"bad"} ${s===seed?"sel":""}" data-s="${s}" title="目標 ${s}: 学習した AI は ${(x.final_m*100).toFixed(1)} cm"></button>`}).join("")+
   '<span class="legend"><i style="background:var(--ok)"></i>AI が届いた<i style="background:var(--ng)"></i>届かなかった（押すと再生）</span>';
  document.querySelectorAll(".dot").forEach(b=>b.onclick=()=>{seed=parseInt(b.dataset.s,10);renderPicker();playMain();playCk()})}
-const JN=["肩ピッチ","肩ロール","肩ヨー","肘","手首ロール","手首ピッチ","手首ヨー"],JC=["#2456d6","#c0392b","#1f8a4c","#b7791f","#8e44ad","#16a2b8","#7f8c8d"];
+const JN=["肩ピッチ","肩ロール","肩ヨー","肘","手首ロール","手首ピッチ","手首ヨー","グリッパー（0=閉）"],JC=["#2456d6","#c0392b","#1f8a4c","#b7791f","#8e44ad","#16a2b8","#7f8c8d","#111111"];
 function pill(id,ok,t){const e=$(id);e.textContent=t;e.className="pill "+(ok?"ok":"")}
 function dsChart(){const e=DS&&DS.plot[epSel];if(!e)return;const c=$("dchart"),g=c.getContext("2d"),W=c.width,H=c.height,m=40,css=getComputedStyle(document.body),ink=css.getPropertyValue("--ink");
  const all=e.state.concat(e.action).flat(),lo=Math.min(...all),hi=Math.max(...all),N=e.state[0].length,X=i=>m+(W-m-10)*i/Math.max(N-1,1),Y=v=>H-24-(H-40)*(v-lo)/Math.max(hi-lo,.05);
@@ -212,10 +212,10 @@ function renderSum(){const el=$("dsum");if(!S.datasets[dsel]){el.innerHTML="デ�
  el.innerHTML=`<div class="stats"><div><b>${d.episodes}</b> 本のお手本</div><div><b>${d.frames}</b> フレーム（${d.fps} Hz、1 本あたり約 ${mean} 秒）</div><div>目標の範囲 ${["x","y","z"].map((n,i)=>`${n} ${d.target_min[i].toFixed(2)}〜${d.target_max[i].toFixed(2)}`).join(" / ")} [m]</div></div>`+
   (d.warnings.length?d.warnings.map(w=>`<div class="warn">注意: ${w}</div>`).join(""):'<div class="note ok">形・単位の簡単な検査は通った（警告なし）。</div>')+
   `<div class="row" style="margin-top:8px"><label class="note">お手本を 1 本選ぶ <select id="epsel">${d.plot.map((p,i)=>`<option value="${i}" ${i===epSel?"selected":""}>#${p.episode}（目標 ${p.target.map(v=>v.toFixed(2)).join(", ")}）</option>`).join("")}</select></label></div>
-  <canvas id="dchart" width="1000" height="250"></canvas><div class="legend">${JN.map((n,i)=>`<i style="background:${JC[i]}"></i>${n}`).join(" ")}　<span class="note">実線 = いまの関節角（state）、点線 = 次の指令（action）。先頭 ${d.plot.length} 本まで表示</span></div>`;
+  <canvas id="dchart" width="1000" height="250"></canvas><div class="legend">${JN.slice(0,d.joints.length).map((n,i)=>`<i style="background:${JC[i]}"></i>${n}`).join(" ")}　<span class="note">実線 = いまの関節角（state）、点線 = 次の指令（action）。先頭 ${d.plot.length} 本まで表示</span></div>`;
  $("epsel").onchange=e=>{epSel=parseInt(e.target.value,10);dsChart()};dsChart();renderHead()}
 function renderHead(){const h=DS&&DS.head,el=$("headrows");if(!h){el.textContent="データを作る（または取り込む）と、実際の先頭 3 行がここに出る。見本の NPZ は「サンプルの NPZ を作る」（下）。";return}
- const f=a=>"["+a.map(v=>v.toFixed(2)).join(", ")+"]";el.innerHTML=`<div class="note">いま選んでいるデータの、1 本目の先頭 ${h.state.length} フレーム:</div><table class="fmt"><tr><th>フレーム</th><th>state (7)</th><th>env_state (3)</th><th>action (7)</th></tr>`+
+ const f=a=>"["+a.map(v=>v.toFixed(2)).join(", ")+"]";el.innerHTML=`<div class="note">いま選んでいるデータの、1 本目の先頭 ${h.state.length} フレーム:</div><table class="fmt"><tr><th>フレーム</th><th>state (${h.state[0].length})</th><th>env_state (3)</th><th>action (${h.action[0].length})</th></tr>`+
   h.state.map((_,i)=>`<tr><td>${i}</td><td><code>${f(h.state[i])}</code></td><td><code>${f(h.env_state[i])}</code></td><td><code>${f(h.action[i])}</code></td></tr>`).join("")+"</table>"}
 async function loadSum(){if(!S.datasets[dsel])return;const k=dsel;const r=await fetch("/api/dataset?name="+k);if(k!==dsel)return;
  if(r.ok){DS=await r.json();epSel=0}else{DS=null;$("dsum").innerHTML='<div class="warn">データを読めなかった: '+(await r.json().then(j=>j.error||j.message,()=>""))+"</div>";return}renderSum()}

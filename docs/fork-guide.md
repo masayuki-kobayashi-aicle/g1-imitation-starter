@@ -15,7 +15,7 @@
 ## 自分の課題に変えるときに触る 4 か所
 | 変えるもの | 場所 | 注意 |
 |---|---|---|
-| 関節の数・名前 | `g1_imitation/data.py` の `FEATURES`、`JOINT_NAMES` | `(7,)` を決め打ちにしている所が `import_teleop.py`、`dataset_summary.py` にもある |
+| 関節の数・名前 | `g1_imitation/data.py` の `ARM_DIMS`、`ARM_NAMES`、`make_features` | 右腕 7 + グリッパー 0/1 を前提にしている。`import_teleop.py`、`dataset_summary.py`、`policy.py` の `act` も同じ前提。グリッパーは 0 が閉（`docs/data-format.md`） |
 | 観測（目標の 3 次元の代わりに画像など） | `data.py` の `FEATURES`、`policy.py` の `make_config` | 画像は動画エンコードと GPU が要る。入門の範囲を超える |
 | 環境・成功の判定 | `g1_imitation/env.py`（`REACH_EPS` など） | 採点が測る物が変わる |
 | 採点する目標の選び方 | `scripts/evaluate.py` | 今は「IK のお手本が届く目標だけ」を使う。自分の課題では、**学習に使っていない**状況を自分で決める |

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from g1_imitation.data import FPS, JOINT_NAMES, REPO_ID
+from g1_imitation.data import ARM_DIMS, ARM_NAMES, FPS, REPO_ID
 from g1_imitation.policy import CHUNK
 
 HEAD_ROWS = 3                           # 「1 本のデータの先頭」として見せる行数
@@ -28,7 +28,7 @@ def summarize(root: Path) -> dict:
     m0 = ep == ids[0]
     head = {"state": st[m0][:HEAD_ROWS].round(3).tolist(), "env_state": tg[m0][:HEAD_ROWS].round(3).tolist(),
             "action": ac[m0][:HEAD_ROWS].round(3).tolist()}
-    return {"head": head, "episodes": len(ids), "frames": int(len(ep)), "fps": FPS, "joints": JOINT_NAMES, "lengths": lens,
+    return {"head": head, "episodes": len(ids), "frames": int(len(ep)), "fps": FPS, "joints": ARM_NAMES + (["gripper"] if st.shape[1] > ARM_DIMS else []), "lengths": lens,
             "target_min": tg.min(0).round(3).tolist(), "target_max": tg.max(0).round(3).tolist(),
             "state_min": st.min(0).round(2).tolist(), "state_max": st.max(0).round(2).tolist(),
             "plot": plot, "plot_every": PLOT_EVERY, "warnings": warnings(ep, st, ac, lens)}
@@ -40,11 +40,11 @@ def warnings(ep, st, ac, lens) -> list:
         w.append(f"エピソードが {len(lens)} 本と少ない。20 本以上ないと、学習が不安定になりやすい")
     if min(lens) <= CHUNK:
         w.append(f"{CHUNK} フレーム以下のエピソードがある。先読み（{CHUNK} 手）が作れない")
-    if max(np.abs(st).max(), np.abs(ac).max()) > RANGE_WARN:
+    if max(np.abs(st[:, :ARM_DIMS]).max(), np.abs(ac[:, :ARM_DIMS]).max()) > RANGE_WARN:
         w.append("関節角が ±2π [rad] を超えている。度（°）で入っていないか確かめる")
     same = ep[1:] == ep[:-1]
-    if (np.abs(np.diff(ac, axis=0))[same].max(initial=0)) > JUMP_WARN:
+    if (np.abs(np.diff(ac[:, :ARM_DIMS], axis=0))[same].max(initial=0)) > JUMP_WARN:
         w.append(f"action が 1 フレームで {JUMP_WARN} rad 以上跳ぶ所がある。ノイズか、単位の取り違えかもしれない")
-    if np.abs(ac).max() < 0.05 * max(np.abs(st).max(), 1e-6):
+    if np.abs(ac[:, :ARM_DIMS]).max() < 0.05 * max(np.abs(st[:, :ARM_DIMS]).max(), 1e-6):
         w.append("action がほぼ 0。絶対角度ではなく増分になっていないか確かめる（docs/data-format.md）")
     return w

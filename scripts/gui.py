@@ -140,7 +140,7 @@ def build_args(step, body):
         return [], f"数は {lo}〜{hi} の整数"
     args = [flag, str(n)]
     if step == "sample":
-        args += ["--out", SAMPLE_DIR]
+        args += ["--out", SAMPLE_DIR] + (["--gripper"] if body.get("gripper") is True else [])
     if step == "train":
         data = body.get("data", "practice")
         if data not in DATASETS or not (ROOT / DATASETS[data] / "meta" / "info.json").exists():

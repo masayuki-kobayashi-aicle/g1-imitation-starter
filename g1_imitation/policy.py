@@ -9,6 +9,8 @@ from lerobot.policies.act import ACTConfig, ACTPolicy
 from lerobot.policies.factory import make_pre_post_processors
 from lerobot.utils.feature_utils import dataset_to_policy_features
 
+from g1_imitation.data import ARM_DIMS, GRIPPER_CLOSED
+
 CHUNK = 10  # 1 回の推論で出す行動の数（50 Hz なので 0.2 秒分）
 STATE_KEY, ENV_KEY = "observation.state", "observation.environment_state"
 
@@ -32,8 +34,16 @@ def load_policy(path: str | Path):
 
 
 @torch.no_grad()
-def act(policy, pre, post, state: np.ndarray, target: np.ndarray) -> np.ndarray:
-    """観測 1 つ → 関節の目標角度（7 個）。内部で行動のキュー（CHUNK 個）を使う。"""
+def act_full(policy, pre, post, state: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """観測 1 つ → 指令の全部（右腕 7 + あればグリッパー）。内部で行動のキュー（CHUNK 個）を使う。
+    グリッパー入りで学習した方策に sim の観測（腕のみ）を渡すときは、グリッパーの状態を「閉」で埋める。"""
+    d = policy.config.robot_state_feature.shape[0]
+    state = np.concatenate([np.asarray(state, np.float32), np.full(d - len(state), GRIPPER_CLOSED, np.float32)])
     batch = {STATE_KEY: torch.as_tensor(state, dtype=torch.float32)[None],
              ENV_KEY: torch.as_tensor(target, dtype=torch.float32)[None]}
     return post(policy.select_action(pre(batch)))[0].numpy()
+
+
+def act(policy, pre, post, state: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """観測 1 つ → 右腕の関節の目標角度（7 個）。sim には腕しか無いので、グリッパーの指令は捨てる。"""
+    return act_full(policy, pre, post, state, target)[:ARM_DIMS]

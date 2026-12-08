@@ -17,7 +17,7 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 | # | 手順 | このリポジトリ |
 |---|---|---|
 | 1 | お手本を取る（人がロボットを動かす。テレオペなど） | **含めない**。各チームのやり方で取る |
-| 2 | 保存する（state / env_state / action を NPZ に） | 形式と見本を用意（`docs/data-format.md`、`./run.sh sample`） |
+| 2 | 保存する（state / env_state / action を NPZ に。グリッパーがあれば state・action の 8 列目、0 が閉） | 形式と見本を用意（`docs/data-format.md`、`./run.sh sample`） |
 | 3 | 中身を確かめる（本数・単位・跳び） | あり（画面の警告） |
 | 4 | 学習する（ACT） | あり |
 | 5 | sim で数を測る | あり（到達課題のみ） |
@@ -58,7 +58,7 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 ./run.sh gui     # ブラウザの画面（http://127.0.0.1:8765）。お手本・学習した AI・ランダムを同じ目標で並べて再生し、学習曲線と学習前後の動きも見られる
 ./run.sh view    # MuJoCo の画面で、学習した ACT が G1 の腕を動かすのを見る
 ./run.sh sim     # 実機と同じ制御ループを sim で通す（TARGET="x y z" で目標を変える）
-./run.sh sample                    # 取り込み練習用の NPZ を data/sample_npz に作る
+./run.sh sample [--gripper]        # 取り込み練習用の NPZ を data/sample_npz に作る（--gripper で 8 列目にダミーのグリッパー値）
 ./run.sh import <npz のフォルダ>   # 自分のテレオペのデータを取り込む（docs/data-format.md）
 ./run.sh real <iface>              # 実機。画面に「未検証」を出し、人が yes と入力するまで何も送らない
 ```
