@@ -52,16 +52,18 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 ```bash
 ./run.sh setup   # venv と依存（Python 3.12 以上。torch を含むので数分）
 ./run.sh fetch   # 公式の G1 モデルを取る（約 54 MB）
-./run.sh gen     # sim で IK のデモ 200 エピソードを作る（約 2 分）→ data/g1-reach-demos
-./run.sh train   # ACT を学習（CPU で約 3 分）→ runs/act
+./run.sh gen     # sim で IK のデモを作る（既定 200 回試行、約 2 分）→ data/g1-reach-demos。回数は試行数で、IK の失敗や接触の分は捨てるので、保存数は少なくなる（例: 30 → 約 15）
+./run.sh train   # ACT を学習（CPU で約 3 分）→ runs/act。train と eval の先頭の `objc: Class AVF...` の警告は無視してよい（docs/pitfalls.md の 8）
 ./run.sh eval    # sim で数値評価。ランダムと並べる
-./run.sh gui     # ブラウザの画面（http://127.0.0.1:8765）。お手本・学習した AI・ランダムを同じ目標で並べて再生し、学習曲線と学習前後の動きも見られる
+./run.sh gui     # 起動したままになる（止めるときは Ctrl+C。バックグラウンドで起動したら run.sh の bash と python の 2 プロセスを止める）。ブラウザの画面（http://127.0.0.1:8765）。お手本・学習した AI・ランダムを同じ目標で並べて再生し、学習曲線と学習前後の動きも見られる
 ./run.sh view    # MuJoCo の画面で、学習した ACT が G1 の腕を動かすのを見る
 ./run.sh sim     # 実機と同じ制御ループを sim で通す（TARGET="x y z" で目標を変える）
 ./run.sh sample [--gripper]        # 取り込み練習用の NPZ を data/sample_npz に作る（--gripper で 8 列目にダミーのグリッパー値）
 ./run.sh import <npz のフォルダ>   # 自分のテレオペのデータを取り込む（docs/data-format.md）
 ./run.sh real <iface>              # 実機。画面に「未検証」を出し、人が yes と入力するまで何も送らない
 ```
+
+短縮版の目安: `./run.sh gen --episodes 30` と `./run.sh train --steps 300` で約 2 分。公開直後の clean clone で通すと、保存は約 15 本、`eval` は ACT 3/30・誤差 8.1 cm で**基準に届かない**（データが少ないための正常な結果。失敗ではない）。基準を満たす 28/30 は、下の標準設定（200 回試行・3000 ステップ）の結果。Python は 3.12 で確認した。3.13 以上は未確認。
 
 ## 結果（2026-12-07、評価の目標 30 個）
 基準は結果を見る前に決めた（`docs/criteria.md`。評価の目標の絞り方だけ、ACT を動かす前に修正した）。

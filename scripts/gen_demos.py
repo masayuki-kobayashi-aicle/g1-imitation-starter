@@ -35,4 +35,4 @@ for seed in range(MAX_SEED):
     else:
         skipped += 1
 ds.finalize()
-print(f"saved: {args.root}  episodes={kept}  skipped(失敗か接触)={skipped}  frames={kept * env.max_steps}")
+print(f"saved: {args.root}  saved={kept}（試行 {kept + skipped} 本のうち、IK の失敗か接触で {skipped} 本は捨てた）  episodes={kept}  frames={kept * env.max_steps}")
