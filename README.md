@@ -1,5 +1,7 @@
 # g1-imitation-starter
 
+日本語 | [English](README.en.md)
+
 Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で学習 → sim で動かして数値評価」までの最小パイプライン。MuJoCo の sim だけ、CPU で通る（クリーン clone で setup から eval まで約 7 分）。
 **模倣学習の道具と手順だけを教える入門**で、物をつかむ・運ぶ・組み立てる課題の解法は含まない（扱うのは「手を目標へ伸ばす」だけ）。
 強化学習版の姉妹リポジトリ: [g1-reach-rl-starter](https://github.com/masayuki-kobayashi-aicle/g1-reach-rl-starter)（同じ環境、SAC + HER）。
@@ -52,16 +54,18 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 ```bash
 ./run.sh setup   # venv と依存（Python 3.12 以上。torch を含むので数分）
 ./run.sh fetch   # 公式の G1 モデルを取る（約 54 MB）
-./run.sh gen     # sim で IK のデモ 200 エピソードを作る（約 2 分）→ data/g1-reach-demos
-./run.sh train   # ACT を学習（CPU で約 3 分）→ runs/act
+./run.sh gen     # sim で IK のデモを作る（既定 200 回試行、約 2 分）→ data/g1-reach-demos。回数は試行数で、IK の失敗や接触の分は捨てるので、保存数は少なくなる（例: 30 → 約 15）
+./run.sh train   # ACT を学習（CPU で約 3 分）→ runs/act。train と eval の先頭の `objc: Class AVF...` の警告は無視してよい（docs/pitfalls.md の 8）
 ./run.sh eval    # sim で数値評価。ランダムと並べる
-./run.sh gui     # ブラウザの画面（http://127.0.0.1:8765）。お手本・学習した AI・ランダムを同じ目標で並べて再生し、学習曲線と学習前後の動きも見られる
+./run.sh gui     # 起動したままになる（止めるときは Ctrl+C。バックグラウンドで起動したら run.sh の bash と python の 2 プロセスを止める）。ブラウザの画面（http://127.0.0.1:8765）。お手本・学習した AI・ランダムを同じ目標で並べて再生し、学習曲線と学習前後の動きも見られる
 ./run.sh view    # MuJoCo の画面で、学習した ACT が G1 の腕を動かすのを見る
 ./run.sh sim     # 実機と同じ制御ループを sim で通す（TARGET="x y z" で目標を変える）
 ./run.sh sample [--gripper]        # 取り込み練習用の NPZ を data/sample_npz に作る（--gripper で 8 列目にダミーのグリッパー値）
 ./run.sh import <npz のフォルダ>   # 自分のテレオペのデータを取り込む（docs/data-format.md）
 ./run.sh real <iface>              # 実機。画面に「未検証」を出し、人が yes と入力するまで何も送らない
 ```
+
+短縮版の目安: `./run.sh gen --episodes 30` と `./run.sh train --steps 300` で約 2 分。公開直後の clean clone で通すと、保存は約 15 本、`eval` は ACT 3/30・誤差 8.1 cm で**基準に届かない**（データが少ないための正常な結果。失敗ではない）。基準を満たす 28/30 は、下の標準設定（200 回試行・3000 ステップ）の結果。Python は 3.12 で確認した。3.13 以上は未確認。
 
 ## 結果（2026-12-07、評価の目標 30 個）
 基準は結果を見る前に決めた（`docs/criteria.md`。評価の目標の絞り方だけ、ACT を動かす前に修正した）。
@@ -74,7 +78,7 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 | ランダムとの差（成功数） | 28 | — | 20 以上 → 達成 |
 
 学習: デモ 200 エピソード（1 万フレーム）、ACT 約 107 万パラメータ、3000 ステップ、バッチ 64、CPU で約 3 分。評価の目標はシード 5000 以降（学習は 0〜4999）。
-クリーン clone（Python 3.12、2026-12-07）で setup から通し直し、同じ数値になった（コミット ce1ab4a、ローカルの clone。GitHub 経由ではない）。数値は環境（依存のバージョン、学習のシード）で揺れる。**学習と評価は、それぞれ 1 回ずつしか回していない。**
+クリーン clone（Python 3.12、2026-12-07）で setup から通し直し、同じ数値になった（ローカルの clone）。公開後は、GitHub から取った clone で手順書だけを頼りに通し直す確認を別に行った（結果は下の「確認」を更新したときに記す）。数値は環境（依存のバージョン、学習のシード）で揺れる。**学習と評価は、それぞれ 1 回ずつしか回していない。**
 
 ## 限界（正直に）
 - **gui は自分のパソコンの中だけで動く**（127.0.0.1 にしか待ち受けない）。画面から実行できるのは fetch / gen / sample / import / train / eval（と、それをまとめた「準備」）だけで、実機は動かさない。`./run.sh view` の MuJoCo の画面は、macOS では `mjpython` で起動する（run.sh が選ぶ）。Linux・Windows では試していない。
@@ -109,4 +113,6 @@ docs/deploy.md          実機（未検証）
 - [lerobot/unitree-g1-mujoco](https://huggingface.co/lerobot/unitree-g1-mujoco)（G1 の MuJoCo モデル）
 - ACT: Zhao et al., "Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware"（2023）
 
-ライセンス: MIT。
+ライセンス: MIT（第三者のものは `docs/third-party.md`）。
+
+動作確認: macOS（Apple Silicon）、Python 3.12。Linux・Windows は未検証。LLM に読ませて動かすときは `AGENTS.md` を渡す。

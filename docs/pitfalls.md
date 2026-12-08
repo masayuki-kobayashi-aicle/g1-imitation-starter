@@ -7,5 +7,5 @@
 5. **評価のシードを学習と分ける。** デモはシード 0〜4999、評価は 5000 以降。
 6. **action は絶対角度で持つ。** 環境は増分で動くので、`env.step_abs` が増分に直す。1 ステップの変化は 0.15 rad で切られる。
 7. **行動のまとまり（chunk）は `delta_timestamps` で取る。** `{"action": [i / fps for i in range(CHUNK)]}` を渡さないと、ACT は 1 ステップ分しか学ばない。
-8. **macOS で `objc: Class AVFFrameReceiver is implemented in both ...` が出る。** `av` と `cv2` の動画ライブラリが重なる警告。このリポジトリは動画を使わず、出ても動作に影響しなかった。
+8. **macOS で `objc: Class AVFFrameReceiver is implemented in both ...` が出る。** `av` と `cv2` の動画ライブラリが重なる警告。Homebrew に ffmpeg があると `av` と ffmpeg の重複の警告も出る。どれも無視してよい。このリポジトリは動画を使わず、出ても動作に影響しなかった。
 9. **ランダム行動との比較を必ず出す。** 成功の数だけでは、基準が甘いのか方策が効いているのか分からない。

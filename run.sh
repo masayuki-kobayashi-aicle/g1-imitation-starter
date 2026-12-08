@@ -9,7 +9,7 @@ TARGET="${TARGET:-0.45 -0.20 0.15}"   # 骨盤座標の目標 (x y z) [m]
 cmd="${1:-help}"; shift || true
 case "$cmd" in
   setup)  for p in python3.12 python3.13 python3.14; do command -v $p >/dev/null && { $p -m venv .venv; break; }; done
-          [ -x "$PY" ] || { echo "Python 3.12 以上が要る（LeRobot の条件）"; exit 1; }
+          [ -x "$PY" ] || { echo "Python 3.12 以上が要る（LeRobot の条件）。macOS なら brew install python@3.12 で入れてから、もう一度 ./run.sh setup"; exit 1; }
           .venv/bin/pip install -q -r requirements.txt && echo "ok: .venv" ;;
   fetch)  $PY scripts/fetch_model.py ;;
   gen)    $PY scripts/gen_demos.py "$@" ;;                          # 例: ./run.sh gen --episodes 200
