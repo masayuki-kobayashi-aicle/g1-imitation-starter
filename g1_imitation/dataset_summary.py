@@ -7,6 +7,7 @@ import numpy as np
 from g1_imitation.data import FPS, JOINT_NAMES, REPO_ID
 from g1_imitation.policy import CHUNK
 
+HEAD_ROWS = 3                           # 「1 本のデータの先頭」として見せる行数
 MAX_PLOT_EPISODES, PLOT_EVERY = 12, 5   # 画面に出す軌跡の本数と、間引き（5 フレームに 1 つ）
 JUMP_WARN = 0.5                         # 1 フレームでこれ以上変わる関節があれば警告 [rad]
 RANGE_WARN = 2 * math.pi                # 関節角がこれを超えたら、度の可能性
@@ -24,7 +25,10 @@ def summarize(root: Path) -> dict:
         m = ep == i
         plot.append({"episode": int(i), "target": tg[m][0].round(3).tolist(),
                      "state": st[m][::PLOT_EVERY].round(3).T.tolist(), "action": ac[m][::PLOT_EVERY].round(3).T.tolist()})
-    return {"episodes": len(ids), "frames": int(len(ep)), "fps": FPS, "joints": JOINT_NAMES, "lengths": lens,
+    m0 = ep == ids[0]
+    head = {"state": st[m0][:HEAD_ROWS].round(3).tolist(), "env_state": tg[m0][:HEAD_ROWS].round(3).tolist(),
+            "action": ac[m0][:HEAD_ROWS].round(3).tolist()}
+    return {"head": head, "episodes": len(ids), "frames": int(len(ep)), "fps": FPS, "joints": JOINT_NAMES, "lengths": lens,
             "target_min": tg.min(0).round(3).tolist(), "target_max": tg.max(0).round(3).tolist(),
             "state_min": st.min(0).round(2).tolist(), "state_max": st.max(0).round(2).tolist(),
             "plot": plot, "plot_every": PLOT_EVERY, "warnings": warnings(ep, st, ac, lens)}
