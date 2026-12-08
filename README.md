@@ -1,5 +1,7 @@
 # g1-imitation-starter
 
+日本語 | [English](README.en.md)
+
 Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で学習 → sim で動かして数値評価」までの最小パイプライン。MuJoCo の sim だけ、CPU で通る（クリーン clone で setup から eval まで約 7 分）。
 **模倣学習の道具と手順だけを教える入門**で、物をつかむ・運ぶ・組み立てる課題の解法は含まない（扱うのは「手を目標へ伸ばす」だけ）。
 強化学習版の姉妹リポジトリ: [g1-reach-rl-starter](https://github.com/masayuki-kobayashi-aicle/g1-reach-rl-starter)（同じ環境、SAC + HER）。

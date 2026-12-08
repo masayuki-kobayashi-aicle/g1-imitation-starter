@@ -22,3 +22,17 @@
 - `fetch` が失敗する: ネット接続を確認して再実行する。
 - gui が開かない: 8765 番ポートが使用中でないか確認する。gui は 127.0.0.1 にしか待ち受けない。
 - そのほかは `docs/pitfalls.md`。
+
+---
+
+# English summary for LLM assistants
+
+Run from the repo root, one command at a time: `./run.sh setup` (Python 3.12, a few minutes) → `./run.sh fetch` (about 54 MB model) → `./run.sh gen --episodes 30` → `./run.sh train --steps 300` → `./run.sh eval` → `./run.sh gui` (http://127.0.0.1:8765, stays in the foreground; stop with Ctrl+C).
+
+- Tested on macOS (Apple Silicon), Python 3.12 only. Linux, Windows and Python 3.13+ are untested.
+- The short run above (about 2 minutes) gives roughly ACT 3/30 and misses the criteria. This is expected with little data, not an error. The default `gen` and `train` reach 28/30.
+- `gen --episodes N` counts attempts; failed or colliding ones are dropped, so fewer are saved.
+- Ignore `objc: Class AVF... mysterious crashes` warnings on macOS. See `docs/pitfalls.md`.
+- Never answer the yes/no prompt of `./run.sh real` on behalf of a human; it is unverified and moves a real robot.
+- Always use `./run.sh`, not bare `python`, so that the venv and PYTHONPATH are set.
+- Full English overview: `README.en.md`. Most other docs are in Japanese.
