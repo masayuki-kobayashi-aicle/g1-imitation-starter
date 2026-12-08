@@ -74,7 +74,7 @@ Unitree G1 の右腕で、「テレオペのデータを取り込む → ACT で
 | ランダムとの差（成功数） | 28 | — | 20 以上 → 達成 |
 
 学習: デモ 200 エピソード（1 万フレーム）、ACT 約 107 万パラメータ、3000 ステップ、バッチ 64、CPU で約 3 分。評価の目標はシード 5000 以降（学習は 0〜4999）。
-クリーン clone（Python 3.12、2026-12-07）で setup から通し直し、同じ数値になった（コミット ce1ab4a、ローカルの clone。GitHub 経由ではない）。数値は環境（依存のバージョン、学習のシード）で揺れる。**学習と評価は、それぞれ 1 回ずつしか回していない。**
+クリーン clone（Python 3.12、2026-12-07）で setup から通し直し、同じ数値になった（ローカルの clone）。公開後は、GitHub から取った clone で手順書だけを頼りに通し直す確認を別に行った（結果は下の「確認」を更新したときに記す）。数値は環境（依存のバージョン、学習のシード）で揺れる。**学習と評価は、それぞれ 1 回ずつしか回していない。**
 
 ## 限界（正直に）
 - **gui は自分のパソコンの中だけで動く**（127.0.0.1 にしか待ち受けない）。画面から実行できるのは fetch / gen / sample / import / train / eval（と、それをまとめた「準備」）だけで、実機は動かさない。`./run.sh view` の MuJoCo の画面は、macOS では `mjpython` で起動する（run.sh が選ぶ）。Linux・Windows では試していない。
@@ -109,4 +109,6 @@ docs/deploy.md          実機（未検証）
 - [lerobot/unitree-g1-mujoco](https://huggingface.co/lerobot/unitree-g1-mujoco)（G1 の MuJoCo モデル）
 - ACT: Zhao et al., "Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware"（2023）
 
-ライセンス: MIT。
+ライセンス: MIT（第三者のものは `docs/third-party.md`）。
+
+動作確認: macOS（Apple Silicon）、Python 3.12。Linux・Windows は未検証。LLM に読ませて動かすときは `AGENTS.md` を渡す。
